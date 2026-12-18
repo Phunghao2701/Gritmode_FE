@@ -389,7 +389,7 @@ export default function MainLayout({ children }) {
             className="flex flex-col items-center justify-center text-center cursor-pointer select-none shrink-0 px-2"
             onClick={() => router.push('/')}
           >
-            <span className={`font-display font-black text-[18px] md:text-[22px] lg:text-2xl tracking-tight uppercase leading-none transition-colors duration-150 ease-out ${isWhiteTheme
+            <span className={`font-display font-black text-[20px] md:text-[22px] lg:text-2xl tracking-tight uppercase leading-none transition-colors duration-150 ease-out ${isWhiteTheme
               ? 'text-black dark:text-white'
               : isTextSolidWhite ? 'text-white' : 'text-white/70'
               }`}>
