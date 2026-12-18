@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Toggle } from '@/components/ui/toggle';
 import { ArrowDown, ArrowUp, Crop, Eye, EyeOff, GripVertical, Monitor, Plus, Smartphone, Trash2, X } from 'lucide-react';
@@ -522,7 +521,6 @@ export default function AdminBannersPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950 sm:text-4xl">Bố cục trang chủ</h1>
           <p className="mt-2 max-w-2xl text-[15px] leading-6 text-neutral-600">Quản lý nội dung từng section, sắp xếp hiển thị và xem trước trước khi cập nhật lên trang bán hàng.</p>
         </div>
-        <Badge variant="outline" className="gap-2 rounded-full border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700"><span className="size-2 rounded-full bg-emerald-500" />Lưu xong sẽ cập nhật ngay</Badge>
       </header>
 
       {isLoading ? <div className="h-72 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-900" /> : null}
@@ -537,7 +535,8 @@ export default function AdminBannersPage() {
       ) : null}
 
       {!isLoading && !sectionsQuery.isError ? (
-        <div className="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] 2xl:grid-cols-[250px_minmax(380px,1fr)_minmax(500px,600px)]">
+        <div style={{ containerType: 'inline-size', containerName: 'admin-workspace' }}>
+        <div className="admin-homepage-builder-grid grid min-w-0 items-start gap-3 xl:gap-4">
           <aside className="space-y-3 rounded-xl border border-neutral-200 bg-white p-3">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-sm font-semibold text-neutral-900">Sections</h2>
@@ -582,7 +581,7 @@ export default function AdminBannersPage() {
             <HomepageCanvasPreview sections={orderedSections} collections={liveCollections} selectedType={activeSectionTab} previewDevice={previewDevice} draftSection={draftSection} onSelectSection={selectSection} />
           </main>
 
-          <aside className="min-w-0 rounded-xl border border-neutral-200 bg-white p-3">
+          <aside style={{ containerType: 'inline-size', containerName: 'admin-homepage-settings' }} className="admin-homepage-settings min-w-0 rounded-xl border border-neutral-200 bg-white p-3">
             <div className="mb-3 flex items-center gap-1 overflow-x-auto border-b border-neutral-200 pb-2" role="tablist" aria-label="Section settings">
               {[['content', 'Content'], ['layout', 'Layout'], ['style', 'Style'], ['advanced', 'Advanced']].map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={settingsTab === value} onClick={() => setSettingsTab(value)} className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-medium ${settingsTab === value ? 'bg-neutral-950 text-white' : 'text-neutral-600 hover:bg-neutral-100'}`}>{label}</button>)}
             </div>
@@ -776,6 +775,7 @@ export default function AdminBannersPage() {
 
             </div>
           </aside>
+        </div>
         </div>
       ) : null}
 

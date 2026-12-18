@@ -29,7 +29,7 @@ export default function AdminHeader({ onMenuOpen }) {
     .some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
   return (
-    <header className="sticky top-0 z-30 flex min-h-16 shrink-0 flex-wrap items-center border-b border-neutral-200 bg-white/95 px-4 backdrop-blur-md transition-colors dark:border-neutral-800 dark:bg-black/95 select-none sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex min-h-16 shrink-0 flex-wrap items-center border-b border-neutral-200 bg-white/95 px-3 backdrop-blur-md transition-colors dark:border-neutral-800 dark:bg-black/95 select-none sm:px-4 lg:px-5 2xl:px-6">
       <div className="flex min-h-16 w-full items-center justify-between gap-3">
         <button type="button" onClick={onMenuOpen} className="-ml-2 grid size-11 shrink-0 place-items-center rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-900 lg:hidden" aria-label="Mở menu quản trị">
           <Icon icon="solar:hamburger-menu-linear" className="text-xl" />

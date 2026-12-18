@@ -222,7 +222,7 @@ export default function MotionImagesEditor({ sections = [], initialSection, isLo
             <label className="space-y-1.5 text-sm font-medium">Heading<input value={heading} onChange={(event) => setHeading(event.target.value)} maxLength={200} className="h-10 w-full rounded-md border border-neutral-200 px-3 text-sm font-normal" /></label>
             <label className="space-y-1.5 text-sm font-medium">Subheading<input value={subheading} onChange={(event) => setSubheading(event.target.value)} maxLength={200} placeholder="STREET CULTURE / DAILY WEAR" className="h-10 w-full rounded-md border border-neutral-200 px-3 text-sm font-normal" /></label>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="admin-motion-gallery-grid grid gap-3">
             {images.map((image, index) => (
               <article key={`${image.id}-${index}`} data-motion-image-index={index} className={`min-w-0 transition ${draggingIndex === index ? 'opacity-60' : ''}`}>
                 <div className="group relative aspect-[2/3] overflow-hidden bg-neutral-100">
