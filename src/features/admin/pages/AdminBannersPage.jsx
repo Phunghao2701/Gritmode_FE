@@ -19,6 +19,7 @@ import {
 } from '../hooks/useHomepageSections';
 import { addHeroImageApi, uploadBannerImageApi } from '../apis/adminBannerApi';
 import { useCollections } from '../../collections/hooks/useCollection';
+import { normalizeHeroOverlayOpacity } from '@/shared/utils/homepageHero';
 
 const HERO_TYPE = 'hero_banner';
 const MOTION_TYPE = 'portrait_carousel';
@@ -38,7 +39,7 @@ const makeHomepageSection = (type, position, heroDraft) => {
   const common = { type, name: HOMEPAGE_SECTION_TABS.find((item) => item.type === type)?.label || type, position, is_active: type === HERO_TYPE, settings: {}, content: {} };
   if (type === HERO_TYPE) return {
     ...common,
-    settings: { image_count: heroDraft?.image_count || 1, autoplay: heroDraft?.autoplay || false, text_alignment: heroDraft?.text_alignment || 'center', overlay_opacity: heroDraft?.overlay_opacity ?? 0.35 },
+    settings: { image_count: heroDraft?.image_count || 1, autoplay: heroDraft?.autoplay || false, text_alignment: heroDraft?.text_alignment || 'center', overlay_opacity: heroDraft?.overlay_opacity ?? 1, overlay_opacity_version: 2 },
     content: {
       heading: heroDraft?.heading || 'NEW COLLECTION',
       subtitle: heroDraft?.subtitle || '',
@@ -117,7 +118,7 @@ function HeroPreview({ draft, device }) {
       ) : (
         <div className="absolute inset-0 grid place-items-center bg-neutral-800 text-sm text-white/70">Ảnh Hero sẽ hiển thị ở đây</div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/30" />
+      <div style={{ opacity: draft.overlay_opacity }} className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/30" />
       <div className={`absolute inset-x-4 bottom-[10%] z-10 mx-auto flex max-w-2xl flex-col items-center text-center ${device === 'mobile' ? 'space-y-2' : 'space-y-3'}`}>
         <span className="border-b border-white/30 pb-1 text-[9px] font-black uppercase tracking-[0.2em] text-white/80 sm:text-xs">{draft.subtitle || 'SEASON DROP 2026'}</span>
         <h3 className={`font-sans font-black uppercase tracking-[0.14em] drop-shadow-2xl ${device === 'mobile' ? 'text-2xl' : 'text-3xl sm:text-6xl'}`}>{draft.heading || 'GRITMODE SIGNATURE'}</h3>
@@ -274,7 +275,7 @@ export default function AdminBannersPage() {
         image_count: Math.min(4, Math.max(1, Number(settings.image_count) || content.images?.length || 1)),
         autoplay: settings.autoplay ?? false,
         text_alignment: settings.text_alignment || 'center',
-        overlay_opacity: settings.overlay_opacity ?? 0.35,
+        overlay_opacity: normalizeHeroOverlayOpacity(settings),
         media_mode: content.media_mode || 'images',
         media_url: content.media_url || '',
         heading: content.heading || content.title || legacy.heading,
@@ -300,7 +301,7 @@ export default function AdminBannersPage() {
       type: HERO_TYPE,
       name: 'Hero Banner',
       is_active: draft.is_active,
-      settings: { ...(existingHero?.settings || {}), image_count: draft.image_count, autoplay: draft.autoplay, text_alignment: draft.text_alignment, overlay_opacity: draft.overlay_opacity },
+      settings: { ...(existingHero?.settings || {}), image_count: draft.image_count, autoplay: draft.autoplay, text_alignment: draft.text_alignment, overlay_opacity: draft.overlay_opacity, overlay_opacity_version: 2 },
       content: {
         ...(existingHero?.content || {}),
         heading: draft.heading,
@@ -695,7 +696,7 @@ export default function AdminBannersPage() {
                 </div> : null}
                 {settingsTab === 'style' ? <div className="space-y-4 rounded-lg border border-neutral-200 p-4">
                   <label className="block space-y-1.5 text-sm font-medium">Căn nội dung<select value={draft.text_alignment} onChange={(event) => update('text_alignment', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 px-3"><option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option></select></label>
-                  <label className="block space-y-1.5 text-sm font-medium">Độ phủ tối · {Math.round(draft.overlay_opacity * 100)}%<input type="range" min="0" max="0.8" step="0.05" value={draft.overlay_opacity} onChange={(event) => update('overlay_opacity', Number(event.target.value))} className="w-full accent-black" /></label>
+                  <label className="block space-y-1.5 text-sm font-medium">Độ phủ tối · {Math.round(draft.overlay_opacity * 100)}%<input type="range" min="0" max="1" step="0.05" value={draft.overlay_opacity} onChange={(event) => update('overlay_opacity', Number(event.target.value))} className="w-full accent-black" /></label>
                 </div> : null}
                 {settingsTab === 'advanced' ? <div className="space-y-3">{draft.images.map((image, index) => <div key={`${image.src}-${index}`} className="grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2"><label className="space-y-1 text-xs font-medium">Ảnh {index + 1} · Alt<input value={image.alt || ''} onChange={(event) => updateHeroImage(index, 'alt', event.target.value)} className="h-9 w-full rounded-md border border-neutral-200 px-2 text-sm font-normal" /></label><label className="space-y-1 text-xs font-medium">Đường dẫn ảnh<input value={image.href || ''} onChange={(event) => updateHeroImage(index, 'href', event.target.value)} placeholder="/collections/signature" className="h-9 w-full rounded-md border border-neutral-200 px-2 text-sm font-normal" /></label></div>)}<p className="text-xs text-neutral-500">Để trống đường dẫn nếu ảnh không cần liên kết.</p></div> : null}
               </div>

@@ -29,6 +29,7 @@ import {
   getEditorialGridClass,
   getEditorialImageClass,
 } from '@/shared/utils/homepageEditorialLayouts';
+import { normalizeHeroOverlayOpacity } from '@/shared/utils/homepageHero';
 
 const HERO_IMAGE_WIDTHS = [640, 750, 828, 1080, 1280, 1440, 1920];
 const PRODUCT_COLUMN_CLASSES = {
@@ -95,7 +96,7 @@ export default function LandingPage() {
   const heroMediaMode = homepageHero ? (heroContent.media_mode || 'images') : 'images';
   const heroMediaUrl = heroContent.media_url || '';
   const heroAutoplay = homepageHero ? homepageHero.settings?.autoplay === true : true;
-  const heroOverlayOpacity = Number.isFinite(Number(homepageHero?.settings?.overlay_opacity)) ? Number(homepageHero.settings.overlay_opacity) : 0.35;
+  const heroOverlayOpacity = normalizeHeroOverlayOpacity(homepageHero?.settings);
   const heroAlignment = homepageHero?.settings?.text_alignment || 'center';
   const heroImageCount = homepageHero
     ? Math.min(4, Math.max(1, Number(homepageHero.settings?.image_count) || heroContent.images?.length || 1))
