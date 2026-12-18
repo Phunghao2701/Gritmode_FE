@@ -29,7 +29,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="vi" className="font-sans">
+    <html lang="vi" className="font-sans" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -98,7 +98,10 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="//images.unsplash.com" />
       </head>
-      <body className="font-sans antialiased min-h-screen bg-white text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50">
+      <body
+        suppressHydrationWarning
+        className="font-sans antialiased min-h-screen bg-white text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50"
+      >
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -82,7 +82,6 @@ const createZoomCrop = (imageMeta, aspect, zoom = 1) => {
     imageMeta.width,
     imageMeta.height,
   );
-
   return normalizePercentCrop(
     centerCrop(crop, imageMeta.width, imageMeta.height),
   );
