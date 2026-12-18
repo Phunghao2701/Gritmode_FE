@@ -323,3 +323,64 @@ html.lenis body {
     height: 18px;
   }
 }
+
+@media (min-width: 1200px) {
+  html:has(.admin-compact-density) {
+    font-size: 90%;
+  }
+}
+
+.admin-homepage-builder-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container admin-workspace (min-width: 720px) {
+  .admin-homepage-builder-grid {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+}
+
+@container admin-workspace (min-width: 900px) {
+  .admin-homepage-builder-grid {
+    grid-template-columns: 180px minmax(220px, 1fr) minmax(300px, 380px);
+  }
+}
+
+@container admin-workspace (min-width: 1360px) {
+  .admin-homepage-builder-grid {
+    grid-template-columns: 220px minmax(320px, 1fr) minmax(380px, 520px);
+  }
+}
+
+.admin-homepage-settings .sm\:grid-cols-2,
+.admin-homepage-settings .sm\:grid-cols-3,
+.admin-homepage-settings .md\:grid-cols-2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-homepage-settings .sm\:col-span-2,
+.admin-homepage-settings .md\:col-span-2 {
+  grid-column: auto;
+}
+
+@container admin-homepage-settings (min-width: 440px) {
+  .admin-homepage-settings .sm\:grid-cols-2,
+  .admin-homepage-settings .md\:grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-homepage-settings .sm\:col-span-2,
+  .admin-homepage-settings .md\:col-span-2 {
+    grid-column: span 2 / span 2;
+  }
+}
+
+@container admin-homepage-settings (min-width: 560px) {
+  .admin-homepage-settings .sm\:grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.admin-motion-gallery-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+}

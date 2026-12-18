@@ -77,11 +77,11 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
   return (
     <>
       {isOpen && <button type="button" className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={onClose} aria-label="Đóng menu quản trị" />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(16rem,85vw)] shrink-0 select-none flex-col justify-between overflow-hidden border-r border-neutral-800 bg-black text-white transition-transform duration-300 lg:sticky lg:top-0 lg:z-40 lg:h-screen lg:w-64 lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(16rem,85vw)] shrink-0 select-none flex-col justify-between overflow-hidden border-r border-neutral-800 bg-black text-white transition-transform duration-300 lg:sticky lg:top-0 lg:z-40 lg:h-screen lg:w-56 xl:w-60 lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       {/* Scrollable upper container */}
       <div className="flex-1 overflow-y-auto overscroll-contain flex flex-col min-h-0">
         {/* Brand Header */}
-        <div className="p-6 border-b border-neutral-800/80 shrink-0">
+        <div className="p-4 xl:p-5 border-b border-neutral-800/80 shrink-0">
           <Link
             href={ROUTES.ADMIN_DASHBOARD}
             onClick={onClose}
@@ -102,7 +102,7 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
         </div>
 
         {/* Grouped Navigation Links */}
-        <nav className="p-4 space-y-6 flex-1">
+        <nav className="p-3 xl:p-4 space-y-5 xl:space-y-6 flex-1">
           {navigationSections.map((section, idx) => (
             <div key={idx} className="space-y-1.5">
               {section.group && (
@@ -135,7 +135,7 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
       </div>
 
       {/* Sticky User Info & Footer Actions */}
-      <div className="p-4 border-t border-neutral-800/80 space-y-3 shrink-0 bg-black/95 backdrop-blur-sm z-10">
+      <div className="p-3 xl:p-4 border-t border-neutral-800/80 space-y-2 xl:space-y-3 shrink-0 bg-black/95 backdrop-blur-sm z-10">
         {/* Current Admin User Badge */}
         <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-neutral-900/60 border border-neutral-800">
           <div className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center font-[550] text-xs shrink-0">
