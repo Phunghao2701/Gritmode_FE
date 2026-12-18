@@ -51,8 +51,10 @@ const sectionOrder = (section, fallback) => Number.isFinite(Number(section?.posi
 export default function LandingPage() {
   const router = useRouter();
   const swipeCueRef = useRef(null);
-  const mobileHeroTrackRef = useRef(null);
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
+  const activeHeroIndexRef = useRef(0);
+  const mobileTouchStartRef = useRef(null);
+  const mobileHeroSwipedRef = useRef(false);
   const [loadedHeroIndexes, setLoadedHeroIndexes] = useState([0]);
   const [motionCarouselApi, setMotionCarouselApi] = useState(null);
   const [motionProgress, setMotionProgress] = useState(0);
@@ -222,8 +224,14 @@ export default function LandingPage() {
   };
 
   useEffect(() => {
+    activeHeroIndexRef.current = activeHeroIndex;
+  }, [activeHeroIndex]);
+
+  useEffect(() => {
     if (heroSlides.length === 0) return;
-    setActiveHeroIndex((current) => current % heroSlides.length);
+    const nextIndex = activeHeroIndexRef.current % heroSlides.length;
+    activeHeroIndexRef.current = nextIndex;
+    setActiveHeroIndex(nextIndex);
   }, [heroSlides.length]);
 
   useEffect(() => {
@@ -237,27 +245,29 @@ export default function LandingPage() {
     if (heroSlides.length < 2 || !heroAutoplay) return undefined;
 
     const timer = window.setInterval(() => {
-      setActiveHeroIndex((current) => (current + 1) % heroSlides.length);
+      const nextIndex = (activeHeroIndexRef.current + 1) % heroSlides.length;
+      activeHeroIndexRef.current = nextIndex;
+      setActiveHeroIndex(nextIndex);
     }, 4000);
 
     return () => window.clearInterval(timer);
   }, [heroSlides.length, heroAutoplay]);
-
-  useEffect(() => {
-    const track = mobileHeroTrackRef.current;
-    if (heroSlides.length < 2 || !track) return;
-    track.scrollTo({ left: activeHeroIndex * track.clientWidth, behavior: 'smooth' });
-  }, [activeHeroIndex, heroSlides.length]);
 
   return (
     <div className={`flex flex-col ${homepageHero?.is_active === false ? '' : '-mt-14 md:-mt-[72px] lg:-mt-20'}`}>
       
       {/* 1. Cinematic Streetwear Hero Banner */}
       {homepageHero?.is_active === false ? null : (
-      <section data-home-hero style={{ order: 0 }} className="relative aspect-[3/4] w-full overflow-hidden bg-black text-white select-none md:aspect-[2/1] lg:aspect-[2.8/1]">
+      <section data-home-hero style={{ order: 0 }} className="relative min-h-[75vh] w-full overflow-hidden bg-black text-white select-none sm:min-h-[92vh]">
         <div
-          onClick={handleHeroClick}
-          className="group relative flex size-full cursor-pointer flex-col justify-end overflow-hidden p-4 sm:p-6 lg:p-14"
+          onClick={() => {
+            if (mobileHeroSwipedRef.current) {
+              mobileHeroSwipedRef.current = false;
+              return;
+            }
+            handleHeroClick();
+          }}
+          className="group absolute inset-0 flex cursor-pointer flex-col justify-end overflow-hidden p-4 sm:p-6 lg:p-14"
         >
           {isHeroError ? (
             <div className="absolute inset-0 flex items-center justify-center bg-neutral-950 p-6">
@@ -318,20 +328,37 @@ export default function LandingPage() {
                 )}
               </div>
               <div
-                ref={mobileHeroTrackRef}
-                onScroll={(event) => {
-                  const width = event.currentTarget.clientWidth;
-                  if (!width || heroSlides.length < 2) return;
-                  const nextIndex = Math.round(event.currentTarget.scrollLeft / width);
-                  setActiveHeroIndex((current) => current === nextIndex ? current : nextIndex);
+                className="absolute inset-0 md:hidden"
+                onTouchStart={(event) => {
+                  const touch = event.touches[0];
+                  mobileTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
                 }}
-                className="absolute inset-0 flex snap-x snap-mandatory overflow-x-auto md:hidden"
-                style={{ scrollbarWidth: 'none' }}
+                onTouchEnd={(event) => {
+                  const start = mobileTouchStartRef.current;
+                  mobileTouchStartRef.current = null;
+                  if (!start || heroSlides.length < 2) return;
+                  const touch = event.changedTouches[0];
+                  const deltaX = touch.clientX - start.x;
+                  const deltaY = touch.clientY - start.y;
+                  if (Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+                  mobileHeroSwipedRef.current = true;
+                  window.setTimeout(() => { mobileHeroSwipedRef.current = false; }, 500);
+                  const nextIndex = (activeHeroIndexRef.current + (deltaX < 0 ? 1 : -1) + heroSlides.length) % heroSlides.length;
+                  activeHeroIndexRef.current = nextIndex;
+                  setActiveHeroIndex(nextIndex);
+                }}
                 aria-label="Vuốt ngang để xem ảnh Hero"
               >
-                {heroSlides.map((slide, index) => (
-                  <div key={slide.id || index} className="relative min-w-full snap-center">
-                    <img
+                {heroSlides.map((slide, index) => {
+                  const isActive = index === activeHeroIndex;
+                  return <div
+                    key={slide.id || index}
+                    className={`absolute inset-0 h-full w-full transition-[opacity,transform] duration-1000 ease-in-out motion-reduce:transition-none ${
+                      isActive ? 'z-10 scale-100 opacity-100' : 'pointer-events-none z-0 scale-[1.02] opacity-0'
+                    }`}
+                    aria-hidden={!isActive}
+                  >
+                    {loadedHeroIndexes.includes(index) && <img
                       src={getSizedProductImageUrl(slide.image, 1920)}
                       srcSet={getProductImageSrcSet(slide.image, HERO_IMAGE_WIDTHS)}
                       alt={heroSettings?.title || 'Gritmode Hero'}
@@ -339,10 +366,10 @@ export default function LandingPage() {
                       fetchPriority={index === 0 ? 'high' : 'low'}
                       decoding="async"
                       sizes="100vw"
-                      className="size-full object-cover object-center"
-                    />
-                  </div>
-                ))}
+                      className="absolute inset-0 size-full object-cover object-center"
+                    />}
+                  </div>;
+                })}
               </div>
             </>
           ) : homepageHero?.is_active === false ? (
@@ -630,8 +657,8 @@ export default function LandingPage() {
           <div className="mx-auto w-full max-w-[1920px]">
             {masonrySection.settings?.show_heading !== false ? <SectionHeading size="collection">{masonrySection.content.heading || 'GRITMODE EDITORIAL'}</SectionHeading> : null}
             <div className={getEditorialGridClass(masonrySection.settings?.layout)}>
-              {getEditorialGalleryImages(masonrySection.content.images, masonrySection.settings?.layout).map((image, index) => <div key={`${image.src || 'editorial'}-${index}`} className={`relative min-h-0 overflow-hidden bg-neutral-100 ${getEditorialImageClass(masonrySection.settings?.layout, index)}`}>
-                {image.src ? <img src={getSizedProductImageUrl(image.src, 960)} alt={image.alt || 'Gritmode Editorial'} loading="lazy" decoding="async" className="size-full object-cover" /> : null}
+              {getEditorialGalleryImages(masonrySection.content.images, masonrySection.settings?.layout).filter((image) => image.src).map((image, index, visibleImages) => <div key={`${image.src}-${index}`} className={`relative min-h-0 overflow-hidden bg-neutral-100 ${visibleImages.length === 1 ? 'col-span-2 sm:col-span-1' : ''} ${getEditorialImageClass(masonrySection.settings?.layout, index)}`}>
+                <img src={getSizedProductImageUrl(image.src, 960)} alt={image.alt || 'Gritmode Editorial'} loading="lazy" decoding="async" className="size-full object-cover" />
               </div>)}
             </div>
           </div>
