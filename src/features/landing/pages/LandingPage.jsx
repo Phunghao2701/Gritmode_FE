@@ -48,6 +48,7 @@ const EDITORIAL_RATIO_CLASSES = {
   '4:5': 'aspect-[4/5]',
   '2:3': 'aspect-[2/3]',
 };
+const sectionOrder = (section, fallback) => Number.isFinite(Number(section?.position)) ? Number(section.position) : fallback;
 
 export default function LandingPage() {
   const router = useRouter();
@@ -93,6 +94,8 @@ export default function LandingPage() {
   const heroMediaMode = homepageHero ? (heroContent.media_mode || 'images') : 'images';
   const heroMediaUrl = heroContent.media_url || '';
   const heroAutoplay = homepageHero ? homepageHero.settings?.autoplay === true : true;
+  const heroOverlayOpacity = Number.isFinite(Number(homepageHero?.settings?.overlay_opacity)) ? Number(homepageHero.settings.overlay_opacity) : 0.35;
+  const heroAlignment = homepageHero?.settings?.text_alignment || 'center';
   const heroImageCount = homepageHero
     ? Math.min(4, Math.max(1, Number(homepageHero.settings?.image_count) || heroContent.images?.length || 1))
     : undefined;
@@ -127,12 +130,14 @@ export default function LandingPage() {
       return (heroContent.images || []).slice(0, heroImageCount).filter((image) => image?.src).map((image, index) => ({
         id: image.id || image.banner_id || index,
         image: image.src,
+        href: image.href || heroContent.href || '',
       }));
     }
     const uploadedSlides = (heroData?.slides || []).filter((b) => b.is_active !== false);
     return uploadedSlides.map((b) => ({
       id: b.banner_id,
       image: b.image_url,
+      href: b.link_url || '',
     }));
   }, [heroData?.slides, homepageHero, heroContent.images, heroImageCount, heroMediaMode]);
   const isHeroSlideshow = heroSlides.length > 1 && heroAutoplay;
@@ -229,7 +234,12 @@ export default function LandingPage() {
   }, [editorialSection, editorialSectionEntry, products]);
 
   const handleHeroClick = () => {
-    router.push('/products?sort=newest');
+    const href = heroSlides[activeHeroIndex]?.href || heroContent.href || '/products?sort=newest';
+    if (/^https?:\/\//i.test(href)) {
+      window.location.assign(href);
+      return;
+    }
+    router.push(href.startsWith('/') ? href : `/${href}`);
   };
 
   useEffect(() => {
@@ -261,11 +271,11 @@ export default function LandingPage() {
   }, [activeHeroIndex, heroSlides.length]);
 
   return (
-    <div className={homepageHero?.is_active === false ? '' : '-mt-14 md:-mt-[72px] lg:-mt-20'}>
+    <div className={`flex flex-col ${homepageHero?.is_active === false ? '' : '-mt-14 md:-mt-[72px] lg:-mt-20'}`}>
       
       {/* 1. Cinematic Streetwear Hero Banner */}
       {homepageHero?.is_active === false ? null : (
-      <section data-home-hero className="relative aspect-[3/4] w-full overflow-hidden bg-black text-white select-none md:aspect-[2/1] lg:aspect-[2.8/1]">
+      <section data-home-hero style={{ order: 0 }} className="relative aspect-[3/4] w-full overflow-hidden bg-black text-white select-none md:aspect-[2/1] lg:aspect-[2.8/1]">
         <div
           onClick={handleHeroClick}
           className="group relative flex size-full cursor-pointer flex-col justify-end overflow-hidden p-4 sm:p-6 lg:p-14"
@@ -366,11 +376,11 @@ export default function LandingPage() {
               <div className="absolute inset-0 bg-[linear-gradient(to_right,#262626_1px,transparent_1px),linear-gradient(to_bottom,#262626_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-20" />
             </div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/30 pointer-events-none z-10" />
+          <div style={{ opacity: heroOverlayOpacity }} className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/30 pointer-events-none z-10" />
 
 
           
-          <div className="relative z-20 mx-auto mb-6 flex max-w-2xl flex-col items-center space-y-3 px-2 text-center lg:space-y-4">
+          <div className={`relative z-20 mx-auto mb-6 flex max-w-2xl flex-col space-y-3 px-2 lg:space-y-4 ${heroAlignment === 'left' ? 'items-start text-left' : heroAlignment === 'right' ? 'items-end text-right' : 'items-center text-center'}`}>
             <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-white/80 border-b border-white/30 pb-1">
               {heroSettings?.subtitle || 'SEASON DROP 2026'}
             </span>
@@ -389,7 +399,7 @@ export default function LandingPage() {
                 }}
                 className="px-7 sm:px-8 py-3 sm:py-3.5 rounded-full border-2 border-white bg-white text-black text-xs font-[550] uppercase tracking-widest hover:bg-transparent hover:text-white transition-all duration-300 shadow-2xl cursor-pointer"
               >
-                KHÁM PHÁ NGAY
+                {heroContent.cta_label || 'KHÁM PHÁ NGAY'}
               </button>
             </div>
           </div>
@@ -421,9 +431,9 @@ export default function LandingPage() {
 
 
       {/* 3. New Arrivals Catalog Section */}
-      {productGridEntry?.is_active === false ? null : <section className="mx-auto w-full max-w-[1920px] px-4 pt-6 pb-8 md:px-6 lg:px-8 lg:pt-8 lg:pb-14">
+      {productGridEntry?.is_active === false ? null : <section style={{ order: sectionOrder(productGridEntry, 1) }} className="mx-auto w-full max-w-[1920px] px-4 pt-6 pb-8 md:px-6 lg:px-8 lg:pt-8 lg:pb-14">
         
-        <SectionHeading
+        {productGrid?.settings?.show_heading !== false ? <SectionHeading
           size="new-arrivals"
           action={(
             <Link
@@ -435,7 +445,7 @@ export default function LandingPage() {
           )}
         >
           {productGrid?.content?.heading || 'New Arrivals'}
-        </SectionHeading>
+        </SectionHeading> : null}
         {productGrid?.content?.description ? <p className="-mt-3 mb-4 max-w-2xl text-sm text-neutral-600">{productGrid.content.description}</p> : null}
 
         {/* 5-Column Product Grid or Empty State */}
@@ -516,7 +526,7 @@ export default function LandingPage() {
       </section>}
 
       {portraitSectionEntry?.is_active !== false && motionImages.length > 0 && (
-        <section className="bg-[#080808] pt-6 pb-6 text-white lg:pt-7 lg:pb-8">
+        <section style={{ order: sectionOrder(portraitSectionEntry, 2) }} className="bg-[#080808] pt-6 pb-6 text-white lg:pt-7 lg:pb-8">
           <div className="mx-auto w-full max-w-[1920px] px-4 md:px-6 lg:px-8">
             <Carousel
               opts={{ align: 'start', dragFree: true }}
@@ -544,6 +554,7 @@ export default function LandingPage() {
               >
                 {portraitSection?.content?.heading || 'GRITMODE IN MOTION'}
               </SectionHeading> : null}
+              {portraitSection?.content?.subheading ? <p className="-mt-2 mb-3 text-[10px] uppercase tracking-[0.16em] text-neutral-400 lg:text-xs">{portraitSection.content.subheading}</p> : null}
               <CarouselContent className="-ml-1 md:-ml-[6px] lg:-ml-2" style={{ touchAction: 'pan-y pinch-zoom' }}>
                 {motionImages.map((image) => {
                   return (
@@ -577,9 +588,9 @@ export default function LandingPage() {
       )}
 
       {editorialImages.length > 0 && (
-        <section className="w-full bg-white px-4 pt-6 pb-8 text-black md:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+        <section style={{ order: sectionOrder(editorialSectionEntry, 3) }} className="w-full bg-white px-4 pt-6 pb-8 text-black md:px-6 lg:px-8 lg:pt-8 lg:pb-12">
           <div className="mx-auto w-full max-w-[1920px]">
-            <SectionHeading size="collection">SHOP THE COLLECTION</SectionHeading>
+            {editorialSection?.settings?.show_heading !== false ? <SectionHeading size="collection">{editorialSection?.content?.heading || 'SHOP THE COLLECTION'}</SectionHeading> : null}
             <div className="grid grid-cols-2 gap-2 lg:gap-6">
               {editorialImages.map((image) => (
                 <article key={image.id} className="group relative min-w-0 bg-white">
@@ -623,11 +634,11 @@ export default function LandingPage() {
       )}
 
       {imageTextSection?.content?.image?.src ? (
-        <section className="w-full px-4 py-8 md:px-6 lg:px-8 lg:py-12">
-          <div className={`mx-auto grid w-full max-w-[1440px] items-center gap-6 lg:grid-cols-2 lg:gap-12 ${imageTextSection.settings?.image_position === 'right' ? 'lg:[&>div:first-child]:order-2' : ''}`}>
+        <section style={{ order: sectionOrder(imageTextEntry, 4) }} className="w-full px-4 py-8 md:px-6 lg:px-8 lg:py-12">
+          <div className={`mx-auto grid w-full max-w-[1440px] items-center gap-6 lg:gap-12 ${['top', 'bottom'].includes(imageTextSection.settings?.image_position) ? 'lg:grid-cols-1' : 'lg:grid-cols-2'} ${imageTextSection.settings?.image_position === 'right' ? 'lg:[&>img]:order-2 lg:[&>div]:order-1' : ''} ${imageTextSection.settings?.image_position === 'bottom' ? 'lg:[&>img]:order-2 lg:[&>div]:order-1' : ''}`}>
             <img src={getSizedProductImageUrl(imageTextSection.content.image.src, 1280)} alt={imageTextSection.content.image.alt || imageTextSection.content.heading || 'Gritmode'} loading="lazy" decoding="async" className="aspect-[4/5] w-full object-cover" />
             <div className="space-y-4">
-              {imageTextSection.content.heading ? <SectionHeading size="collection">{imageTextSection.content.heading}</SectionHeading> : null}
+              {imageTextSection.settings?.show_heading !== false && imageTextSection.content.heading ? <SectionHeading size="collection">{imageTextSection.content.heading}</SectionHeading> : null}
               {imageTextSection.content.description ? <p className="max-w-xl text-sm leading-7 text-neutral-700 lg:text-base">{imageTextSection.content.description}</p> : null}
               {imageTextSection.content.href ? <Link href={imageTextSection.content.href} className="inline-flex border-b border-black pb-1 text-xs font-medium uppercase tracking-wider">{imageTextSection.content.cta_label || 'KHÁM PHÁ NGAY'}</Link> : null}
             </div>
@@ -636,11 +647,11 @@ export default function LandingPage() {
       ) : null}
 
       {masonrySection?.content?.images?.length ? (
-        <section className="w-full bg-white px-4 py-8 text-black md:px-6 lg:px-8 lg:py-12">
+        <section style={{ order: sectionOrder(masonryEntry, 5) }} className="w-full bg-white px-4 py-8 text-black md:px-6 lg:px-8 lg:py-12">
           <div className="mx-auto w-full max-w-[1920px]">
             {masonrySection.settings?.show_heading !== false ? <SectionHeading size="collection">{masonrySection.content.heading || 'GRITMODE VISUAL DIARY'}</SectionHeading> : null}
             <div className={`grid gap-2 lg:gap-3 ${GALLERY_COLUMN_CLASSES[`${masonrySection.settings?.mobile_columns || 2}-${masonrySection.settings?.desktop_columns || 4}`] || GALLERY_COLUMN_CLASSES['2-4']}`}>
-              {masonrySection.content.images.map((image, index) => <div key={`${image.src}-${index}`} className="relative aspect-[4/5] overflow-hidden bg-neutral-100">
+              {masonrySection.content.images.map((image, index) => <div key={`${image.src}-${index}`} className={`relative overflow-hidden bg-neutral-100 ${index % 3 === 1 ? 'aspect-[2/3]' : 'aspect-[4/5]'}`}>
                 <img src={getSizedProductImageUrl(image.src, 960)} alt={image.alt || 'Gritmode visual diary'} loading="lazy" decoding="async" className="size-full object-cover" />
               </div>)}
             </div>

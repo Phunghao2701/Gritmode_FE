@@ -98,20 +98,22 @@ function SectionPreview({ section, type, device }) {
   );
 }
 
-export default function AdminHomepageSectionEditor({ type, sections, onSave }) {
+export default function AdminHomepageSectionEditor({ type, sections, initialSection, onSave, onDraftChange, activeSettingsTab = 'content', showPreview = true }) {
   const fileInputRef = useRef(null);
   const targetRef = useRef(null);
   const saveMutation = useSaveHomepageSections();
   const { categories } = useCategories({ enabled: type === 'product_grid' });
   const { collections } = useCollections({ enabled: type === 'product_grid' });
-  const [section, setSection] = useState(() => sections.find((item) => item.type === type) || getDefaultSection(type));
+  const [section, setSection] = useState(() => initialSection || sections.find((item) => item.type === type) || { ...getDefaultSection(type), position: sections.length });
   const [uploading, setUploading] = useState(false);
   const [previewDevice, setPreviewDevice] = useState('desktop');
   const definition = TYPES[type];
 
   useEffect(() => {
-    setSection(sections.find((item) => item.type === type) || getDefaultSection(type));
-  }, [sections, type]);
+    setSection(initialSection || sections.find((item) => item.type === type) || { ...getDefaultSection(type), position: sections.length });
+  }, [initialSection, sections, type]);
+
+  useEffect(() => { onDraftChange?.(section); }, [section, onDraftChange]);
 
   const updateSettings = (key, value) => setSection((current) => ({ ...current, settings: { ...current.settings, [key]: value } }));
   const updateContent = (key, value) => setSection((current) => ({ ...current, content: { ...current.content, [key]: value } }));
@@ -163,6 +165,10 @@ export default function AdminHomepageSectionEditor({ type, sections, onSave }) {
     items[index] = { ...items[index], [key]: value };
     return { ...current, content: { ...current.content, items } };
   });
+  const updateImage = (index, key, value) => setSection((current) => ({
+    ...current,
+    content: { ...current.content, images: (current.content.images || []).map((image, imageIndex) => imageIndex === index ? { ...image, [key]: value } : image) },
+  }));
 
   return (
     <section className="space-y-6 rounded-2xl border border-[#e7e3dd] bg-white p-5 sm:p-7">
@@ -178,10 +184,10 @@ export default function AdminHomepageSectionEditor({ type, sections, onSave }) {
       </div>
 
       <input ref={fileInputRef} hidden type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleFiles} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="grid gap-6">
         <div className="space-y-5">
-          {type !== 'image_text' ? <Field label="Tiêu đề section" value={section.content.heading} onChange={(value) => updateContent('heading', value)} maxLength={200} /> : null}
-          {type === 'product_grid' ? <>
+          {activeSettingsTab === 'content' && type !== 'image_text' ? <Field label="Tiêu đề section" value={section.content.heading} onChange={(value) => updateContent('heading', value)} maxLength={200} /> : null}
+          {activeSettingsTab === 'content' && type === 'product_grid' ? <>
             <Field label="Mô tả ngắn" value={section.content.description} onChange={(value) => updateContent('description', value)} maxLength={1000} />
             <div className="grid gap-4 sm:grid-cols-3">
               <label className="space-y-1.5 text-sm font-medium">Thứ tự sản phẩm<select value={section.settings.sort || 'newest'} onChange={(event) => updateSettings('sort', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm"><option value="newest">Mới nhất</option><option value="popular">Phổ biến</option><option value="price_asc">Giá thấp đến cao</option><option value="price_desc">Giá cao đến thấp</option></select></label>
@@ -193,58 +199,50 @@ export default function AdminHomepageSectionEditor({ type, sections, onSave }) {
             </div>
           </> : null}
 
-          {type === 'editorial_grid' ? <div className="grid gap-4 md:grid-cols-2">{(section.content.items || []).slice(0, 2).map((item, index) => <div key={index} className="space-y-3 border border-neutral-200 p-3">
+          {activeSettingsTab === 'content' && type === 'editorial_grid' ? <div className="grid gap-4 md:grid-cols-2">{(section.content.items || []).slice(0, 2).map((item, index) => <div key={index} className="space-y-3 border border-neutral-200 p-3">
             <ImagePicker image={item} index={index} uploading={uploading} onUpload={() => selectImage(index, 'items')} onRemove={() => updateCard(index, 'src', '')} />
             <Field label="Tên bộ sưu tập" value={item.title} onChange={(value) => updateCard(index, 'title', value)} maxLength={200} />
             <Field label="Nhãn liên kết" value={item.cta_label} onChange={(value) => updateCard(index, 'cta_label', value)} maxLength={100} />
             <Field label="Đường dẫn" value={item.href} onChange={(value) => updateCard(index, 'href', value)} placeholder="/collections/babytee" />
           </div>)}</div> : null}
 
-          {type === 'image_text' ? <>
+          {activeSettingsTab === 'content' && type === 'image_text' ? <>
             <Field label="Tiêu đề" value={section.content.heading} onChange={(value) => updateContent('heading', value)} maxLength={200} />
             <label className="block space-y-1.5 text-sm font-medium">Nội dung<textarea value={section.content.description || ''} onChange={(event) => updateContent('description', event.target.value)} maxLength={2000} rows={4} className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-neutral-400" /></label>
             <ImagePicker image={section.content.image} index={0} uploading={uploading} onUpload={() => selectImage(0, 'image')} onRemove={() => updateContent('image', { src: '', alt: '' })} />
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="space-y-1.5 text-sm font-medium">Vị trí ảnh<select value={section.settings.image_position || 'left'} onChange={(event) => updateSettings('image_position', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[['left', 'Trái'], ['right', 'Phải'], ['top', 'Trên'], ['bottom', 'Dưới']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
               <Field label="Nhãn nút" value={section.content.cta_label} onChange={(value) => updateContent('cta_label', value)} maxLength={100} />
             </div>
             <Field label="Đường dẫn nút" value={section.content.href} onChange={(value) => updateContent('href', value)} placeholder="/collections/signature" />
           </> : null}
 
-          {type === 'masonry_gallery' ? <>
+          {activeSettingsTab === 'content' && type === 'masonry_gallery' ? <>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="space-y-1.5 text-sm font-medium">Ảnh mỗi hàng · máy tính<select value={section.settings.desktop_columns || 4} onChange={(event) => updateSettings('desktop_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[2, 3, 4].map((n) => <option key={n} value={n}>{n} ảnh</option>)}</select></label>
-              <label className="space-y-1.5 text-sm font-medium">Ảnh mỗi hàng · điện thoại<select value={section.settings.mobile_columns || 2} onChange={(event) => updateSettings('mobile_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[1, 2].map((n) => <option key={n} value={n}>{n} ảnh</option>)}</select></label>
             </div>
             <div className="flex flex-wrap gap-3">{(section.content.images || []).map((image, index) => <ImagePicker key={`${image.src}-${index}`} image={image} index={index} portrait={index % 2 === 1} uploading={uploading} onUpload={() => selectImage(index)} onRemove={() => updateContent('images', section.content.images.filter((_, itemIndex) => itemIndex !== index))} />)}
               {(section.content.images || []).length < MAX_IMAGES ? <button type="button" onClick={() => selectImage(null)} className="flex aspect-[2/3] w-36 items-center justify-center border border-dashed border-neutral-300 text-sm text-neutral-600">+ Thêm ảnh</button> : null}</div>
           </> : null}
 
-          {type === 'editorial_grid' ? <div className="grid gap-4 sm:grid-cols-2">
+          {activeSettingsTab === 'layout' && type === 'editorial_grid' ? <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-sm font-medium">Tỷ lệ ảnh desktop<select value={section.settings.aspect_ratio || '16:9'} onChange={(event) => updateSettings('aspect_ratio', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{ratioOptions.map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
           </div> : null}
-          {type === 'product_grid' ? <label className="block max-w-sm space-y-1.5 text-sm font-medium">Cột sản phẩm desktop<select value={section.settings.desktop_columns || 4} onChange={(event) => updateSettings('desktop_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[2, 3, 4].map((n) => <option key={n} value={n}>{n} cột</option>)}</select></label> : null}
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={section.settings.show_heading !== false} onChange={(event) => updateSettings('show_heading', event.target.checked)} className="size-4 accent-black" />Hiển thị tiêu đề section</label>
+          {activeSettingsTab === 'layout' && type === 'product_grid' ? <label className="block max-w-sm space-y-1.5 text-sm font-medium">Cột sản phẩm desktop<select value={section.settings.desktop_columns || 4} onChange={(event) => updateSettings('desktop_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[2, 3, 4].map((n) => <option key={n} value={n}>{n} cột</option>)}</select></label> : null}
+          {activeSettingsTab === 'layout' && type === 'image_text' ? <label className="block max-w-sm space-y-1.5 text-sm font-medium">Vị trí ảnh<select value={section.settings.image_position || 'left'} onChange={(event) => updateSettings('image_position', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[['left', 'Trái'], ['right', 'Phải'], ['top', 'Trên'], ['bottom', 'Dưới']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : null}
+          {activeSettingsTab === 'layout' && type === 'masonry_gallery' ? <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1.5 text-sm font-medium">Ảnh mỗi hàng · máy tính<select value={section.settings.desktop_columns || 4} onChange={(event) => updateSettings('desktop_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[2, 3, 4].map((n) => <option key={n} value={n}>{n} ảnh</option>)}</select></label><label className="space-y-1.5 text-sm font-medium">Ảnh mỗi hàng · điện thoại<select value={section.settings.mobile_columns || 2} onChange={(event) => updateSettings('mobile_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[1, 2].map((n) => <option key={n} value={n}>{n} ảnh</option>)}</select></label></div> : null}
+          {activeSettingsTab === 'style' ? <div className="space-y-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={section.settings.show_heading !== false} onChange={(event) => updateSettings('show_heading', event.target.checked)} className="size-4 accent-black" />Hiển thị tiêu đề section</label></div> : null}
+          {activeSettingsTab === 'advanced' ? <div className="space-y-4"><Field label="Tên section trong Admin" value={section.name} onChange={(value) => setSection((current) => ({ ...current, name: value }))} maxLength={200} /><Field label="Vị trí trong Homepage" type="number" min="0" value={section.position} onChange={(value) => setSection((current) => ({ ...current, position: Number(value) }))} /><p className="text-xs leading-5 text-neutral-500">Thứ tự cũng có thể thay đổi bằng nút lên/xuống ở danh sách Sections.</p>
+            {type === 'editorial_grid' ? (section.content.items || []).map((item, index) => <div key={index} className="grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2"><Field label={`Ảnh ${index + 1} · Alt`} value={item.alt} onChange={(value) => updateCard(index, 'alt', value)} maxLength={300} /><Field label="Đường dẫn" value={item.href} onChange={(value) => updateCard(index, 'href', value)} placeholder="/collections/babytee" /></div>) : null}
+            {type === 'image_text' ? <><Field label="Alt ảnh" value={section.content.image?.alt} onChange={(value) => updateContent('image', { ...section.content.image, alt: value })} maxLength={300} /><Field label="Đường dẫn" value={section.content.href} onChange={(value) => updateContent('href', value)} placeholder="/collections/signature" /></> : null}
+            {type === 'masonry_gallery' ? (section.content.images || []).map((image, index) => <Field key={`${image.src}-${index}`} label={`Ảnh ${index + 1} · Alt`} value={image.alt} onChange={(value) => updateImage(index, 'alt', value)} maxLength={300} />) : null}
+          </div> : null}
         </div>
-
-        <aside className="space-y-4">
-          <div className="rounded-xl bg-neutral-950 p-5 text-white">
-            <p className="text-xs uppercase tracking-wider text-neutral-400">Trạng thái trang chủ</p>
-            <p className="mt-3 text-lg font-semibold">{section.is_active ? 'Section sẽ hiển thị' : 'Section đang được ẩn'}</p>
-            <p className="mt-2 text-sm leading-6 text-neutral-300">Lưu thay đổi sẽ cập nhật trực tiếp lên trang bán hàng.</p>
-          </div>
-          <div className="rounded-xl border border-neutral-200 p-5">
-            <p className="font-medium">Tự responsive</p>
-            <p className="mt-2 text-sm leading-6 text-neutral-600">Các layout theo thiết kế Gritmode, tự co cột và khoảng cách trên điện thoại.</p>
-          </div>
-        </aside>
       </div>
 
       <div className="flex justify-end border-t border-neutral-200 pt-5"><Button type="button" onClick={save} disabled={uploading || saveMutation.isPending}>{saveMutation.isPending ? 'Đang lưu…' : 'Lưu và cập nhật trang chủ'}</Button></div>
-      <div className="space-y-3 border-t border-neutral-200 pt-5">
+      {showPreview ? <div className="space-y-3 border-t border-neutral-200 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Xem thử trên trang chủ</h3><p className="text-xs text-neutral-500">Preview thay đổi ngay khi bạn chỉnh nội dung.</p></div><div className="flex gap-2"><Button type="button" size="sm" variant={previewDevice === 'desktop' ? 'default' : 'outline'} onClick={() => setPreviewDevice('desktop')}>Máy tính</Button><Button type="button" size="sm" variant={previewDevice === 'mobile' ? 'default' : 'outline'} onClick={() => setPreviewDevice('mobile')}>Điện thoại</Button></div></div>
         <SectionPreview section={section} type={type} device={previewDevice} />
-      </div>
+      </div> : null}
     </section>
   );
 }

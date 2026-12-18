@@ -17,7 +17,7 @@ const ImageCropModal = dynamic(() => import('../../../shared/components/media/Im
 
 const getMotionSection = (sections = []) => sections.find((section) => section.type === MOTION_TYPE);
 
-export default function MotionImagesEditor({ sections = [], isLoading = false }) {
+export default function MotionImagesEditor({ sections = [], initialSection, isLoading = false, onDraftChange, activeSettingsTab = 'content', showPreview = true }) {
   const fileInputRef = useRef(null);
   const replaceIndexRef = useRef(null);
   const initialized = useRef(false);
@@ -25,14 +25,19 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
   const [images, setImages] = useState([]);
   const [isActive, setIsActive] = useState(true);
   const [settings, setSettings] = useState({ desktop_columns: 4, mobile_columns: 1.5, show_heading: true });
+  const [heading, setHeading] = useState('GRITMODE IN MOTION');
+  const [subheading, setSubheading] = useState('');
   const [uploading, setUploading] = useState(false);
   const [cropEditor, setCropEditor] = useState(null);
-  const section = getMotionSection(sections);
+  const [previewDevice, setPreviewDevice] = useState('desktop');
+  const section = initialSection || getMotionSection(sections);
 
   useEffect(() => {
     if (isLoading || initialized.current) return;
     const savedImages = section?.content?.images;
     setIsActive(section?.is_active !== false);
+    setHeading(section?.content?.heading || 'GRITMODE IN MOTION');
+    setSubheading(section?.content?.subheading || '');
     setSettings({
       desktop_columns: section?.settings?.desktop_columns ?? 4,
       mobile_columns: section?.settings?.mobile_columns ?? 1.5,
@@ -50,6 +55,16 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
     }) : []);
     initialized.current = true;
   }, [isLoading, section]);
+
+  useEffect(() => {
+    onDraftChange?.({
+      ...(section || {}),
+      type: MOTION_TYPE,
+      is_active: isActive,
+      settings: { ...(section?.settings || {}), ...settings },
+      content: { ...(section?.content || {}), heading, subheading, images: images.map((image) => ({ ...image })) },
+    });
+  }, [heading, images, isActive, onDraftChange, section, settings, subheading]);
 
   const handleUpload = async (event) => {
     const files = Array.from(event.target.files || []);
@@ -140,7 +155,8 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
       },
       content: {
         ...(section?.content || {}),
-        heading: section?.content?.heading || 'GRITMODE IN MOTION',
+        heading: heading || 'GRITMODE IN MOTION',
+        subheading,
         images: images.map((image) => ({ ...image })),
       },
     };
@@ -184,6 +200,11 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
             multiple
             onChange={handleUpload}
           />
+          {activeSettingsTab === 'content' ? <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1.5 text-sm font-medium">Heading<input value={heading} onChange={(event) => setHeading(event.target.value)} maxLength={200} className="h-10 w-full rounded-md border border-neutral-200 px-3 text-sm font-normal" /></label>
+            <label className="space-y-1.5 text-sm font-medium">Subheading<input value={subheading} onChange={(event) => setSubheading(event.target.value)} maxLength={200} placeholder="STREET CULTURE / DAILY WEAR" className="h-10 w-full rounded-md border border-neutral-200 px-3 text-sm font-normal" /></label>
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {images.map((image, index) => (
               <article key={`${image.id}-${index}`} className="min-w-0 space-y-2">
@@ -245,12 +266,14 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
                 <span className="px-3 text-center text-xs font-normal text-neutral-500">JPEG, PNG hoặc WebP · tối đa 10MB</span>
               </button>
             ) : null}
-          </div>
-          <div className="grid gap-3 rounded-lg border border-neutral-200 p-4 sm:grid-cols-2">
+          </div></div> : null}
+          {activeSettingsTab === 'layout' ? <div className="grid gap-3 rounded-lg border border-neutral-200 p-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-sm font-medium">Ảnh mỗi khung · máy tính<select value={settings.desktop_columns} onChange={(event) => setSettings((current) => ({ ...current, desktop_columns: Number(event.target.value) }))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3"><option value={3}>3 ảnh</option><option value={4}>4 ảnh</option><option value={5}>5 ảnh</option></select></label>
             <label className="space-y-1.5 text-sm font-medium">Ảnh mỗi khung · điện thoại<select value={settings.mobile_columns} onChange={(event) => setSettings((current) => ({ ...current, mobile_columns: Number(event.target.value) }))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3"><option value={1.5}>1,5 ảnh</option><option value={2}>2 ảnh</option></select></label>
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={settings.show_heading} onChange={(event) => setSettings((current) => ({ ...current, show_heading: event.target.checked }))} className="size-4 accent-black" />Hiển thị tiêu đề section</label>
-          </div>
+          </div> : null}
+          {activeSettingsTab === 'style' ? <div className="rounded-lg border border-neutral-200 p-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.show_heading} onChange={(event) => setSettings((current) => ({ ...current, show_heading: event.target.checked }))} className="size-4 accent-black" />Hiển thị tiêu đề section</label></div> : null}
+          {activeSettingsTab === 'advanced' ? <div className="rounded-lg border border-neutral-200 p-4 text-sm leading-6 text-neutral-600">Mô tả ảnh, crop và thứ tự từng ảnh được chỉnh ngay trên thẻ ảnh trong tab Content. Ảnh dùng tỷ lệ 2:3, tối đa {MAX_MOTION_IMAGES} ảnh.</div> : null}
           {images.length === 0 ? <p className="text-sm text-neutral-500">Chưa có ảnh. Thêm ảnh để hiển thị phần showcase trên trang chủ.</p> : null}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5">
             <p className="text-sm text-neutral-500">Lưu thay đổi sẽ cập nhật ảnh Motion lên trang chủ ngay.</p>
@@ -258,6 +281,15 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
               {saveMutation.isPending ? 'Đang lưu…' : 'Lưu ảnh Motion'}
             </Button>
           </div>
+          {showPreview ? <div className="space-y-3 border-t border-neutral-200 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Xem thử trên trang chủ</h3><p className="text-xs text-neutral-500">Ảnh dọc 2:3, kéo ngang để xem tiếp.</p></div><div className="flex gap-2"><Button type="button" size="sm" variant={previewDevice === 'desktop' ? 'default' : 'outline'} onClick={() => setPreviewDevice('desktop')}>Máy tính</Button><Button type="button" size="sm" variant={previewDevice === 'mobile' ? 'default' : 'outline'} onClick={() => setPreviewDevice('mobile')}>Điện thoại</Button></div></div>
+            <div className={`bg-[#080808] p-4 text-white ${previewDevice === 'mobile' ? 'mx-auto max-w-[390px]' : ''}`}>
+              {settings.show_heading ? <div className="mb-3"><h3 className="text-sm font-bold uppercase tracking-wide">{heading || 'GRITMODE IN MOTION'}</h3>{subheading ? <p className="mt-1 text-[10px] uppercase tracking-wider text-neutral-400">{subheading}</p> : null}</div> : null}
+              <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${previewDevice === 'mobile' ? 1 : settings.desktop_columns}, minmax(0, 1fr))` }}>
+                {(images.length ? images.slice(0, previewDevice === 'mobile' ? 1 : settings.desktop_columns) : [null, null, null, null].slice(0, previewDevice === 'mobile' ? 1 : settings.desktop_columns)).map((image, index) => <div key={image?.id || index} className="relative aspect-[2/3] overflow-hidden bg-neutral-800">{image?.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className="object-cover" /> : null}</div>)}
+              </div>
+            </div>
+          </div> : null}
         </>
       )}
       {cropEditor ? (
