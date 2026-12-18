@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { Crop, GripVertical, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { useSaveHomepageSections } from '../hooks/useHomepageSections';
@@ -9,10 +11,11 @@ import { useCategories } from '../../categories/hooks/useCategory';
 import { useCollections } from '../../collections/hooks/useCollection';
 
 const MAX_IMAGES = 20;
+const ImageCropModal = dynamic(() => import('../../../shared/components/media/ImageCropModal'), { ssr: false, loading: () => null });
 const TYPES = {
   editorial_grid: { name: 'Shop The Collection', heading: 'SHOP THE COLLECTION', description: 'Hai ảnh campaign dẫn khách đến danh mục hoặc bộ sưu tập.' },
   image_text: { name: 'Image & Text', heading: 'Câu chuyện thương hiệu', description: 'Một ảnh kết hợp nội dung giới thiệu và liên kết.' },
-  masonry_gallery: { name: 'Visual Diary', heading: 'GRITMODE VISUAL DIARY', description: 'Album ảnh nhiều tỷ lệ, tự co theo thiết bị.' },
+  masonry_gallery: { name: 'Gritmode Editorial', heading: 'GRITMODE EDITORIAL', description: 'Collage sáu ảnh campaign: hai ảnh dọc lớn hai bên và bốn ảnh ở giữa.' },
   product_grid: { name: 'New Arrivals', heading: 'NEW ARRIVALS', description: 'Sản phẩm tự lấy theo thứ tự mới nhất hoặc bộ sưu tập.' },
 };
 const ratioOptions = ['16:9', '4:5', '2:3'];
@@ -21,7 +24,7 @@ const cleanSection = (section) => {
   const content = { ...section.content };
   if (typeof content.href === 'string' && !content.href.trim()) delete content.href;
   if (content.image && !content.image.src) delete content.image;
-  if (Array.isArray(content.items)) content.items = content.items.filter((item) => item?.src);
+  if (Array.isArray(content.items)) content.items = content.items.filter((item) => item?.src || item?.collection_id);
   if (Array.isArray(content.images)) content.images = content.images.filter((image) => image?.src);
   for (const key of ['items', 'images']) {
     if (Array.isArray(content[key])) content[key] = content[key].map((item) => {
@@ -43,14 +46,14 @@ const getDefaultSection = (type) => ({
     : type === 'editorial_grid'
       ? { desktop_columns: 2, mobile_columns: 2, gap: 24, aspect_ratio: '16:9', show_heading: true }
       : type === 'masonry_gallery'
-        ? { desktop_columns: 4, mobile_columns: 2, gap: 8, show_heading: true }
+        ? { layout: 'editorial_collage', desktop_columns: 4, mobile_columns: 2, gap: 8, show_heading: true }
         : { image_position: 'left', background: '#ffffff' },
   content: type === 'editorial_grid'
-    ? { heading: 'SHOP THE COLLECTION', items: [{ src: '', title: 'BABYTEE', cta_label: 'SHOP COLLECTION' }, { src: '', title: 'BOXY T-SHIRT', cta_label: 'SHOP COLLECTION' }] }
+    ? { heading: 'SHOP THE COLLECTION', items: [{}, {}] }
     : type === 'image_text'
       ? { heading: '', description: '', image: { src: '', alt: '' }, cta_label: 'KHÁM PHÁ NGAY' }
       : type === 'masonry_gallery'
-        ? { heading: 'GRITMODE VISUAL DIARY', images: [] }
+        ? { heading: 'GRITMODE EDITORIAL', images: [] }
         : { heading: 'NEW ARRIVALS', description: '' },
 });
 
@@ -63,14 +66,17 @@ function Field({ label, value, onChange, ...props }) {
   );
 }
 
-function ImagePicker({ image, index, onUpload, onRemove, uploading, portrait = false }) {
+function ImagePicker({ image, index, onUpload, onCrop, onRemove, onDragStart, onDragEnd, dragging = false, uploading, portrait = false }) {
   return (
-    <div className={`relative overflow-hidden border border-neutral-200 bg-neutral-100 ${portrait ? 'aspect-[2/3] w-36' : 'aspect-[4/5] w-full'}`}>
-      {image?.src ? <Image src={image.src} alt={image.alt || `Ảnh ${index + 1}`} fill unoptimized className="object-cover" /> : <div className="absolute inset-0 grid place-items-center text-xs text-neutral-500">Chưa có ảnh</div>}
-      <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 bg-black/65 p-2">
-        <button type="button" onClick={onUpload} disabled={uploading} className="text-xs font-medium text-white">{image?.src ? 'Thay ảnh' : 'Thêm ảnh'}</button>
-        {image?.src ? <button type="button" onClick={onRemove} className="text-xs text-white/80">Xóa</button> : null}
-      </div>
+    <div data-gallery-image-index={onDragStart ? index : undefined} className={`group relative overflow-hidden border border-neutral-200 bg-neutral-100 transition ${portrait ? 'aspect-[2/3] w-36' : 'aspect-[4/5] w-full'} ${dragging ? 'opacity-60' : ''}`}>
+      <button type="button" onClick={onUpload} disabled={uploading} aria-label={image?.src ? `Thay ảnh ${index + 1}` : `Thêm ảnh ${index + 1}`} className="absolute inset-0 size-full cursor-pointer disabled:cursor-wait">
+        {image?.src ? <Image src={image.src} alt={image.alt || `Ảnh ${index + 1}`} fill unoptimized className="object-cover" /> : <span className="absolute inset-0 grid place-items-center text-xs text-neutral-500">Thêm ảnh</span>}
+      </button>
+      {image?.src && onDragStart ? <Button type="button" variant="secondary" size="icon" className="absolute left-2 top-1/2 size-7 -translate-y-1/2 touch-none bg-white/95 text-black shadow-sm hover:bg-white" onPointerDown={onDragStart} onPointerUp={onDragEnd} onPointerCancel={onDragEnd} style={{ touchAction: 'none' }} disabled={uploading} aria-label={`Kéo đổi vị trí ảnh ${index + 1}`} title="Cầm kéo để đổi vị trí"><GripVertical className="size-4" /></Button> : null}
+      {image?.src ? <div className="absolute bottom-2 right-2 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+        {onCrop ? <Button type="button" variant="secondary" size="icon" className="size-7 bg-white/95 text-black shadow-sm hover:bg-white" onClick={onCrop} disabled={uploading || dragging} aria-label={`Crop ảnh ${index + 1}`} title="Crop ảnh"><Crop className="size-4" /></Button> : null}
+        <Button type="button" variant="destructive" size="icon" className="size-7 shadow-sm" onClick={onRemove} disabled={uploading} aria-label={`Xóa ảnh ${index + 1}`} title="Xóa ảnh"><Trash2 className="size-4" /></Button>
+      </div> : null}
     </div>
   );
 }
@@ -93,7 +99,7 @@ function SectionPreview({ section, type, device }) {
       {type === 'image_text' ? <div className={`grid items-center gap-4 p-4 sm:grid-cols-2 sm:p-6 ${section.settings.image_position === 'right' ? 'sm:[&>div:first-child]:order-2' : ''}`}>
         <div className="relative aspect-[4/5] bg-neutral-100">{content.image?.src ? <Image src={content.image.src} alt={content.image.alt || ''} fill unoptimized className="object-cover" /> : null}</div><div><h3 className="text-lg font-bold uppercase">{content.heading || 'Câu chuyện thương hiệu'}</h3><p className="mt-2 line-clamp-4 text-xs leading-5 text-neutral-600">{content.description || 'Nội dung giới thiệu sẽ hiển thị ở đây.'}</p>{content.href ? <span className="mt-3 inline-block border-b border-black pb-1 text-[10px] uppercase">{content.cta_label || 'KHÁM PHÁ NGAY'}</span> : null}</div>
       </div> : null}
-      {type === 'masonry_gallery' ? <div className="p-4 sm:p-6">{section.settings.show_heading !== false ? <h3 className="mb-4 text-lg font-bold uppercase tracking-wide">{content.heading || 'GRITMODE VISUAL DIARY'}</h3> : null}<div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{images.map((image, index) => <div key={index} className="relative aspect-[2/3] overflow-hidden bg-neutral-100">{image.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className="object-cover" /> : null}</div>)}</div>{images.length === 0 ? <div className="h-28 bg-neutral-100" /> : null}</div> : null}
+      {type === 'masonry_gallery' ? <div className="p-4 sm:p-6">{section.settings.show_heading !== false ? <h3 className="mb-4 text-lg font-bold uppercase tracking-wide">{content.heading || 'GRITMODE EDITORIAL'}</h3> : null}<div className={section.settings.layout === 'editorial_collage' ? 'grid grid-cols-2 gap-1.5 lg:aspect-[2.6/1] lg:grid-cols-4 lg:grid-rows-2 lg:gap-2' : 'grid grid-cols-2 gap-2 lg:grid-cols-4'}>{(section.settings.layout === 'editorial_collage' ? Array.from({ length: 6 }, (_, index) => images.find((image) => image.slot_index === index) || (images.some((image) => Number.isInteger(image.slot_index)) ? {} : images[index] || {})) : images).map((image, index) => <div key={index} className={`relative min-h-0 overflow-hidden bg-neutral-100 ${section.settings.layout === 'editorial_collage' ? `aspect-[4/5] lg:aspect-auto ${index === 0 ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}${index === 5 ? ' lg:col-start-4 lg:row-span-2 lg:row-start-1' : ''}` : 'aspect-[2/3]'}`}>{image.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className="object-cover" /> : null}</div>)}</div>{section.settings.layout !== 'editorial_collage' && images.length === 0 ? <div className="h-28 bg-neutral-100" /> : null}</div> : null}
     </div>
   );
 }
@@ -103,14 +109,20 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
   const targetRef = useRef(null);
   const saveMutation = useSaveHomepageSections();
   const { categories } = useCategories({ enabled: type === 'product_grid' });
-  const { collections } = useCollections({ enabled: type === 'product_grid' });
+  const { collections } = useCollections({ enabled: type === 'product_grid' || type === 'editorial_grid' });
   const [section, setSection] = useState(() => initialSection || sections.find((item) => item.type === type) || { ...getDefaultSection(type), position: sections.length });
   const [uploading, setUploading] = useState(false);
   const [previewDevice, setPreviewDevice] = useState('desktop');
+  const [cropEditor, setCropEditor] = useState(null);
+  const [draggingImageIndex, setDraggingImageIndex] = useState(null);
+  const draggingImageRef = useRef(null);
+  const [draggingCollectionIndex, setDraggingCollectionIndex] = useState(null);
+  const draggingCollectionRef = useRef(null);
   const definition = TYPES[type];
 
   useEffect(() => {
-    setSection(initialSection || sections.find((item) => item.type === type) || { ...getDefaultSection(type), position: sections.length });
+    const nextSection = initialSection || sections.find((item) => item.type === type) || { ...getDefaultSection(type), position: sections.length };
+    setSection((current) => JSON.stringify(current) === JSON.stringify(nextSection) ? current : nextSection);
   }, [initialSection, sections, type]);
 
   useEffect(() => { onDraftChange?.(section); }, [section, onDraftChange]);
@@ -143,7 +155,14 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
         if (target.field === 'image') return { ...current, content: { ...current.content, image: uploaded[0] } };
         const images = [...(current.content[target.field] || [])];
         if (target.index === null) images.push(...uploaded);
-        else images[target.index] = { ...images[target.index], ...uploaded[0] };
+        else {
+          while (images.length <= target.index) images.push({ src: '', alt: '' });
+          images[target.index] = {
+            ...images[target.index],
+            ...uploaded[0],
+            ...(current.settings.layout === 'editorial_collage' ? { slot_index: target.index } : {}),
+          };
+        }
         return { ...current, content: { ...current.content, [target.field]: images } };
       });
     } catch (error) {
@@ -169,6 +188,96 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
     ...current,
     content: { ...current.content, images: (current.content.images || []).map((image, imageIndex) => imageIndex === index ? { ...image, [key]: value } : image) },
   }));
+  const openCrop = (image, index, field = 'images') => {
+    if (!image?.src) return;
+    targetRef.current = { index, field };
+    setCropEditor({ source: image.src });
+  };
+  const reorderGalleryImages = (fromIndex, toIndex) => setSection((current) => {
+    const images = [...(current.content.images || [])];
+    if (current.settings.layout === 'editorial_collage') {
+      const hasSlots = images.some((image) => Number.isInteger(image.slot_index));
+      const withSlots = hasSlots ? images : images.map((image, index) => ({ ...image, slot_index: index }));
+      const source = withSlots.find((image) => image.slot_index === fromIndex);
+      const target = withSlots.find((image) => image.slot_index === toIndex);
+      if (!source || fromIndex === toIndex) return current;
+      return {
+        ...current,
+        content: {
+          ...current.content,
+          images: withSlots.map((image) => image === source
+            ? { ...image, slot_index: toIndex }
+            : image === target ? { ...image, slot_index: fromIndex } : image),
+        },
+      };
+    }
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= images.length || toIndex >= images.length || fromIndex === toIndex) return current;
+    const [moved] = images.splice(fromIndex, 1);
+    images.splice(toIndex, 0, moved);
+    return { ...current, content: { ...current.content, images } };
+  });
+  const beginGalleryImageDrag = (event, index) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggingImageRef.current = index;
+    setDraggingImageIndex(index);
+  };
+  const finishGalleryImageDrag = (event) => {
+    const fromIndex = draggingImageRef.current;
+    if (fromIndex === null) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-gallery-image-index]');
+    const toIndex = Number(target?.getAttribute('data-gallery-image-index'));
+    if (Number.isInteger(toIndex)) reorderGalleryImages(fromIndex, toIndex);
+    draggingImageRef.current = null;
+    setDraggingImageIndex(null);
+  };
+  const cancelGalleryImageDrag = () => {
+    draggingImageRef.current = null;
+    setDraggingImageIndex(null);
+  };
+  const beginCollectionDrag = (event, index) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggingCollectionRef.current = index;
+    setDraggingCollectionIndex(index);
+  };
+  const finishCollectionDrag = (event) => {
+    const fromIndex = draggingCollectionRef.current;
+    if (fromIndex === null) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-collection-card-index]');
+    const toIndex = Number(target?.getAttribute('data-collection-card-index'));
+    if (Number.isInteger(toIndex) && toIndex !== fromIndex) setSection((current) => {
+      const items = [...(current.content.items || [])];
+      if (fromIndex >= items.length || toIndex >= items.length) return current;
+      const [moved] = items.splice(fromIndex, 1);
+      items.splice(toIndex, 0, moved);
+      return { ...current, content: { ...current.content, items } };
+    });
+    draggingCollectionRef.current = null;
+    setDraggingCollectionIndex(null);
+  };
+  const cancelCollectionDrag = () => {
+    draggingCollectionRef.current = null;
+    setDraggingCollectionIndex(null);
+  };
+  const handleCropSave = async ({ file }) => {
+    const target = targetRef.current;
+    if (!target) return;
+    setUploading(true);
+    try {
+      const uploaded = await uploadBannerImageApi(file, 'lookbook');
+      if (target.field === 'image') updateContent('image', { ...section.content.image, src: uploaded.url });
+      else if (target.field === 'items') updateCard(target.index, 'src', uploaded.url);
+      else updateImage(target.index, 'src', uploaded.url);
+      setCropEditor(null);
+    } catch (error) {
+      window.alert(error.response?.data?.message || error.message || 'Không thể lưu ảnh đã crop.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <section className="space-y-6 rounded-2xl border border-[#e7e3dd] bg-white p-5 sm:p-7">
@@ -199,17 +308,18 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
             </div>
           </> : null}
 
-          {activeSettingsTab === 'content' && type === 'editorial_grid' ? <div className="grid gap-4 md:grid-cols-2">{(section.content.items || []).slice(0, 2).map((item, index) => <div key={index} className="space-y-3 border border-neutral-200 p-3">
-            <ImagePicker image={item} index={index} uploading={uploading} onUpload={() => selectImage(index, 'items')} onRemove={() => updateCard(index, 'src', '')} />
-            <Field label="Tên bộ sưu tập" value={item.title} onChange={(value) => updateCard(index, 'title', value)} maxLength={200} />
-            <Field label="Nhãn liên kết" value={item.cta_label} onChange={(value) => updateCard(index, 'cta_label', value)} maxLength={100} />
-            <Field label="Đường dẫn" value={item.href} onChange={(value) => updateCard(index, 'href', value)} placeholder="/collections/babytee" />
-          </div>)}</div> : null}
-
-          {activeSettingsTab === 'content' && type === 'image_text' ? <>
+          {activeSettingsTab === 'content' && type === 'editorial_grid' ? <div className="grid gap-4 md:grid-cols-2">{(section.content.items || []).slice(0, 2).map((item, index) => {
+            const collection = collections.find((candidate) => String(candidate.collection_id || candidate.id) === String(item.collection_id));
+            return <div key={index} data-collection-card-index={index} className={`space-y-3 border border-neutral-200 p-3 transition ${draggingCollectionIndex === index ? 'opacity-60' : ''}`}>
+              <label className="block space-y-1.5 text-sm font-medium">Chọn collection thật<select value={item.collection_id || ''} onChange={(event) => updateCard(index, 'collection_id', event.target.value ? Number(event.target.value) : '')} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm"><option value="">Chọn collection</option>{collections.map((option) => <option key={option.collection_id || option.id} value={option.collection_id || option.id}>{option.name_collection || option.name}</option>)}</select></label>
+              {collection?.image_collection ? <div className="group relative aspect-[4/5] overflow-hidden bg-neutral-100"><Image src={collection.image_collection} alt={collection.name_collection || ''} fill unoptimized className="object-cover" />{item.collection_id ? <Button type="button" variant="secondary" size="icon" className="absolute left-2 top-1/2 size-7 -translate-y-1/2 touch-none bg-white/95 text-black shadow-sm hover:bg-white" onPointerDown={(event) => beginCollectionDrag(event, index)} onPointerUp={finishCollectionDrag} onPointerCancel={cancelCollectionDrag} style={{ touchAction: 'none' }} disabled={draggingCollectionIndex !== null && draggingCollectionIndex !== index} aria-label={`Kéo đổi vị trí collection ${index + 1}`} title="Cầm kéo để đổi vị trí"><GripVertical className="size-4" /></Button> : null}</div> : <div className="grid aspect-[4/5] place-items-center bg-neutral-100 text-sm text-neutral-500">{collection?.name_collection || 'Chưa chọn collection'}</div>}
+              <Field label="Nhãn liên kết" value={item.cta_label} onChange={(value) => updateCard(index, 'cta_label', value)} maxLength={100} />
+            </div>;
+          })}</div> : null}
+{activeSettingsTab === 'content' && type === 'image_text' ? <>
             <Field label="Tiêu đề" value={section.content.heading} onChange={(value) => updateContent('heading', value)} maxLength={200} />
             <label className="block space-y-1.5 text-sm font-medium">Nội dung<textarea value={section.content.description || ''} onChange={(event) => updateContent('description', event.target.value)} maxLength={2000} rows={4} className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-neutral-400" /></label>
-            <ImagePicker image={section.content.image} index={0} uploading={uploading} onUpload={() => selectImage(0, 'image')} onRemove={() => updateContent('image', { src: '', alt: '' })} />
+            <ImagePicker image={section.content.image} index={0} uploading={uploading} onUpload={() => selectImage(0, 'image')} onCrop={() => openCrop(section.content.image, 0, 'image')} onRemove={() => updateContent('image', { src: '', alt: '' })} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nhãn nút" value={section.content.cta_label} onChange={(value) => updateContent('cta_label', value)} maxLength={100} />
             </div>
@@ -217,18 +327,16 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
           </> : null}
 
           {activeSettingsTab === 'content' && type === 'masonry_gallery' ? <>
-            <div className="grid gap-4 sm:grid-cols-2">
-            </div>
-            <div className="flex flex-wrap gap-3">{(section.content.images || []).map((image, index) => <ImagePicker key={`${image.src}-${index}`} image={image} index={index} portrait={index % 2 === 1} uploading={uploading} onUpload={() => selectImage(index)} onRemove={() => updateContent('images', section.content.images.filter((_, itemIndex) => itemIndex !== index))} />)}
-              {(section.content.images || []).length < MAX_IMAGES ? <button type="button" onClick={() => selectImage(null)} className="flex aspect-[2/3] w-36 items-center justify-center border border-dashed border-neutral-300 text-sm text-neutral-600">+ Thêm ảnh</button> : null}</div>
+            {section.settings.layout === 'editorial_collage' ? <p className="text-sm text-neutral-500">Tải ảnh theo thứ tự từ trái sang phải: ảnh dọc lớn, bốn ảnh ở giữa, ảnh dọc lớn.</p> : null}
+            <div className={section.settings.layout === 'editorial_collage' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3' : 'flex flex-wrap gap-3'}>{(section.settings.layout === 'editorial_collage' ? Array.from({ length: 6 }, (_, index) => section.content.images?.find((image) => image.slot_index === index) || (section.content.images?.some((image) => Number.isInteger(image.slot_index)) ? {} : section.content.images?.[index] || {})) : (section.content.images || [])).map((image, index) => <div key={index} className="space-y-1"><ImagePicker image={image} index={index} portrait={section.settings.layout === 'editorial_collage' ? index === 0 || index === 5 : index % 2 === 1} uploading={uploading} onUpload={() => selectImage(index)} onCrop={() => openCrop(image, index)} onRemove={() => updateContent('images', (section.content.images || []).filter((item, itemIndex) => Number.isInteger(item.slot_index) ? item.slot_index !== index : itemIndex !== index))} onDragStart={image.src ? (event) => beginGalleryImageDrag(event, index) : undefined} onDragEnd={finishGalleryImageDrag} dragging={draggingImageIndex === index} />{section.settings.layout === 'editorial_collage' ? <p className="text-xs text-neutral-500">{index === 0 ? 'Ảnh dọc trái' : index === 5 ? 'Ảnh dọc phải' : `Ảnh giữa ${index}`}</p> : null}</div>)}
+              {section.settings.layout !== 'editorial_collage' && (section.content.images || []).length < MAX_IMAGES ? <button type="button" onClick={() => selectImage(null)} className="flex aspect-[2/3] w-36 items-center justify-center border border-dashed border-neutral-300 text-sm text-neutral-600">+ Thêm ảnh</button> : null}</div>
           </> : null}
-
-          {activeSettingsTab === 'layout' && type === 'editorial_grid' ? <div className="grid gap-4 sm:grid-cols-2">
+{activeSettingsTab === 'layout' && type === 'editorial_grid' ? <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-sm font-medium">Tỷ lệ ảnh desktop<select value={section.settings.aspect_ratio || '16:9'} onChange={(event) => updateSettings('aspect_ratio', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{ratioOptions.map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
           </div> : null}
           {activeSettingsTab === 'layout' && type === 'product_grid' ? <label className="block max-w-sm space-y-1.5 text-sm font-medium">Cột sản phẩm desktop<select value={section.settings.desktop_columns || 4} onChange={(event) => updateSettings('desktop_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[2, 3, 4].map((n) => <option key={n} value={n}>{n} cột</option>)}</select></label> : null}
           {activeSettingsTab === 'layout' && type === 'image_text' ? <label className="block max-w-sm space-y-1.5 text-sm font-medium">Vị trí ảnh<select value={section.settings.image_position || 'left'} onChange={(event) => updateSettings('image_position', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[['left', 'Trái'], ['right', 'Phải'], ['top', 'Trên'], ['bottom', 'Dưới']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : null}
-          {activeSettingsTab === 'layout' && type === 'masonry_gallery' ? <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1.5 text-sm font-medium">Ảnh mỗi hàng · máy tính<select value={section.settings.desktop_columns || 4} onChange={(event) => updateSettings('desktop_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[2, 3, 4].map((n) => <option key={n} value={n}>{n} ảnh</option>)}</select></label><label className="space-y-1.5 text-sm font-medium">Ảnh mỗi hàng · điện thoại<select value={section.settings.mobile_columns || 2} onChange={(event) => updateSettings('mobile_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[1, 2].map((n) => <option key={n} value={n}>{n} ảnh</option>)}</select></label></div> : null}
+{activeSettingsTab === 'layout' && type === 'masonry_gallery' ? <div className="rounded-lg border border-neutral-200 p-4 text-sm leading-6 text-neutral-600">Bố cục editorial được dựng sẵn: máy tính hiển thị hai ảnh dọc lớn hai bên và bốn ảnh ở giữa; điện thoại tự xếp thành hai cột.</div> : null}
           {activeSettingsTab === 'style' ? <div className="space-y-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={section.settings.show_heading !== false} onChange={(event) => updateSettings('show_heading', event.target.checked)} className="size-4 accent-black" />Hiển thị tiêu đề section</label></div> : null}
           {activeSettingsTab === 'advanced' ? <div className="space-y-4"><Field label="Tên section trong Admin" value={section.name} onChange={(value) => setSection((current) => ({ ...current, name: value }))} maxLength={200} /><Field label="Vị trí trong Homepage" type="number" min="0" value={section.position} onChange={(value) => setSection((current) => ({ ...current, position: Number(value) }))} /><p className="text-xs leading-5 text-neutral-500">Thứ tự cũng có thể thay đổi bằng nút lên/xuống ở danh sách Sections.</p>
             {type === 'editorial_grid' ? (section.content.items || []).map((item, index) => <div key={index} className="grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2"><Field label={`Ảnh ${index + 1} · Alt`} value={item.alt} onChange={(value) => updateCard(index, 'alt', value)} maxLength={300} /><Field label="Đường dẫn" value={item.href} onChange={(value) => updateCard(index, 'href', value)} placeholder="/collections/babytee" /></div>) : null}
@@ -243,6 +351,7 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Xem thử trên trang chủ</h3><p className="text-xs text-neutral-500">Preview thay đổi ngay khi bạn chỉnh nội dung.</p></div><div className="flex gap-2"><Button type="button" size="sm" variant={previewDevice === 'desktop' ? 'default' : 'outline'} onClick={() => setPreviewDevice('desktop')}>Máy tính</Button><Button type="button" size="sm" variant={previewDevice === 'mobile' ? 'default' : 'outline'} onClick={() => setPreviewDevice('mobile')}>Điện thoại</Button></div></div>
         <SectionPreview section={section} type={type} device={previewDevice} />
       </div> : null}
+      {cropEditor ? <ImageCropModal source={cropEditor.source} profile="lookbook" title="Crop ảnh Homepage" saveLabel="Lưu ảnh đã crop" cancelLabel="Hủy" onCancel={() => setCropEditor(null)} onSave={handleCropSave} /> : null}
     </section>
   );
 }

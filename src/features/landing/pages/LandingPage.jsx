@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ProductCard from '../../products/components/ProductCard';
 import { useProducts } from '../../products/hooks/useProducts';
+import { useCollections } from '../../collections/hooks/useCollection';
 import { useBanners } from '../hooks/useBanners';
 import { usePublicHomepageSections } from '../../admin/hooks/useHomepageSections';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -74,6 +75,7 @@ export default function LandingPage() {
 
   const { data: heroData, isError: isHeroError, refetch: refetchHero } = useBanners();
   const { data: homepageSections = [] } = usePublicHomepageSections();
+  const { collections: liveCollections = [] } = useCollections();
   const homepageHero = homepageSections.find((section) => section.type === 'hero_banner');
   const portraitSectionEntry = homepageSections.find((section) => section.type === 'portrait_carousel');
   const portraitSection = portraitSectionEntry?.is_active === false ? null : portraitSectionEntry;
@@ -108,7 +110,7 @@ export default function LandingPage() {
     ...(productSettings.collection_id ? { collectionId: productSettings.collection_id } : {}),
     include_total: false,
     include_details: true,
-  });
+  }, { enabled: Boolean(productGrid) });
 
   useEffect(() => {
     if (!Array.isArray(products) || products.length === 0) return;
@@ -176,16 +178,21 @@ export default function LandingPage() {
   }, [motionCarouselApi, motionImages.length]);
 
   const editorialImages = useMemo(() => {
+    if (!editorialSection) return [];
     const configuredItems = editorialSection?.content?.items;
     if (Array.isArray(configuredItems) && configuredItems.length > 0) {
       return configuredItems.flatMap((item, index) => {
-        const src = item?.src || item?.url_product_image;
+        const collection = item?.collection_id
+          ? liveCollections.find((candidate) => String(candidate.collection_id || candidate.id) === String(item.collection_id))
+          : null;
+        if (item?.collection_id && !collection) return [];
+        const src = collection?.image_collection || item?.src || item?.url_product_image;
         return src ? [{
-          id: item.id || `editorial-item-${index}`,
+          id: collection?.collection_id || item.id || `editorial-item-${index}`,
           src,
-          alt: item.alt || item.title || 'Gritmode streetwear editorial',
-          href: item.href || null,
-          heading: item.title || 'Gritmode',
+          alt: collection?.name_collection || item.alt || item.title || '',
+          href: collection ? `/collections?collection_id=${collection.collection_id}` : item.href || null,
+          heading: collection?.name_collection || item.title || '',
           ctaLabel: item.cta_label || 'SHOP COLLECTION',
         }] : [];
       }).slice(0, 2);
@@ -205,33 +212,8 @@ export default function LandingPage() {
         }] : [];
       }).slice(0, 2);
     }
-
-    if (editorialSectionEntry) return [];
-
-    const categories = [
-      { label: 'BABYTEE', pattern: /baby\s?tee/i },
-      { label: 'BOXY T-SHIRT', pattern: /boxy\s+t-?shirt/i },
-    ];
-    const categoryImages = categories.flatMap(({ label, pattern }) => {
-      const product = products.find((item) => pattern.test(item.name_product || ''));
-      if (!product || !Array.isArray(product.images)) return [];
-      const image = product.images.find((candidate, index) => (
-        index > 0 && (typeof candidate === 'string' || candidate?.url_product_image || candidate?.src)
-      ));
-      const src = typeof image === 'string' ? image : image?.url_product_image || image?.src;
-      if (!src) return [];
-      return [{
-        id: `editorial-${product.product_id || product.id || label}`,
-        src,
-        alt: `${label} streetwear lookbook`,
-        href: `/products/${product.slug_product || product.product_id || product.id}`,
-        heading: label,
-        ctaLabel: 'SHOP COLLECTION',
-      }];
-    });
-
-    return categoryImages;
-  }, [editorialSection, editorialSectionEntry, products]);
+    return [];
+  }, [editorialSection, liveCollections]);
 
   const handleHeroClick = () => {
     const href = heroSlides[activeHeroIndex]?.href || heroContent.href || '/products?sort=newest';
@@ -431,7 +413,7 @@ export default function LandingPage() {
 
 
       {/* 3. New Arrivals Catalog Section */}
-      {productGridEntry?.is_active === false ? null : <section style={{ order: sectionOrder(productGridEntry, 1) }} className="mx-auto w-full max-w-[1920px] px-4 pt-6 pb-8 md:px-6 lg:px-8 lg:pt-8 lg:pb-14">
+      {productGrid ? <section style={{ order: sectionOrder(productGridEntry, 1) }} className="mx-auto w-full max-w-[1920px] px-4 pt-6 pb-8 md:px-6 lg:px-8 lg:pt-8 lg:pb-14">
         
         {productGrid?.settings?.show_heading !== false ? <SectionHeading
           size="new-arrivals"
@@ -523,7 +505,7 @@ export default function LandingPage() {
           </Carousel>
         )}
 
-      </section>}
+      </section> : null}
 
       {portraitSectionEntry?.is_active !== false && motionImages.length > 0 && (
         <section style={{ order: sectionOrder(portraitSectionEntry, 2) }} className="bg-[#080808] pt-6 pb-6 text-white lg:pt-7 lg:pb-8">
@@ -649,10 +631,10 @@ export default function LandingPage() {
       {masonrySection?.content?.images?.length ? (
         <section style={{ order: sectionOrder(masonryEntry, 5) }} className="w-full bg-white px-4 py-8 text-black md:px-6 lg:px-8 lg:py-12">
           <div className="mx-auto w-full max-w-[1920px]">
-            {masonrySection.settings?.show_heading !== false ? <SectionHeading size="collection">{masonrySection.content.heading || 'GRITMODE VISUAL DIARY'}</SectionHeading> : null}
-            <div className={`grid gap-2 lg:gap-3 ${GALLERY_COLUMN_CLASSES[`${masonrySection.settings?.mobile_columns || 2}-${masonrySection.settings?.desktop_columns || 4}`] || GALLERY_COLUMN_CLASSES['2-4']}`}>
-              {masonrySection.content.images.map((image, index) => <div key={`${image.src}-${index}`} className={`relative overflow-hidden bg-neutral-100 ${index % 3 === 1 ? 'aspect-[2/3]' : 'aspect-[4/5]'}`}>
-                <img src={getSizedProductImageUrl(image.src, 960)} alt={image.alt || 'Gritmode visual diary'} loading="lazy" decoding="async" className="size-full object-cover" />
+            {masonrySection.settings?.show_heading !== false ? <SectionHeading size="collection">{masonrySection.content.heading || 'GRITMODE EDITORIAL'}</SectionHeading> : null}
+            <div className={masonrySection.settings?.layout === 'editorial_collage' ? 'grid grid-cols-2 gap-1.5 lg:aspect-[2.8/1] lg:grid-cols-4 lg:grid-rows-2 lg:gap-2' : `grid gap-2 lg:gap-3 ${GALLERY_COLUMN_CLASSES[`${masonrySection.settings?.mobile_columns || 2}-${masonrySection.settings?.desktop_columns || 4}`] || GALLERY_COLUMN_CLASSES['2-4']}`}>
+              {(masonrySection.settings?.layout === 'editorial_collage' ? Array.from({ length: 6 }, (_, index) => masonrySection.content.images.find((image) => image.slot_index === index) || (masonrySection.content.images.some((image) => Number.isInteger(image.slot_index)) ? {} : masonrySection.content.images[index] || {})) : masonrySection.content.images).map((image, index) => <div key={`${image.src || 'editorial'}-${index}`} className={`relative min-h-0 overflow-hidden bg-neutral-100 ${masonrySection.settings?.layout === 'editorial_collage' ? `aspect-[4/5] lg:aspect-auto ${index === 0 ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}${index === 5 ? ' lg:col-start-4 lg:row-span-2 lg:row-start-1' : ''}` : index % 3 === 1 ? 'aspect-[2/3]' : 'aspect-[4/5]'}`}>
+                {image.src ? <img src={getSizedProductImageUrl(image.src, 960)} alt={image.alt || 'Gritmode Editorial'} loading="lazy" decoding="async" className="size-full object-cover" /> : null}
               </div>)}
             </div>
           </div>

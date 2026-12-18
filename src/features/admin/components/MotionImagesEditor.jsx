@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import { ArrowDown, ArrowUp, Crop, Trash2 } from 'lucide-react';
+import { Crop, GripVertical, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSaveHomepageSections } from '../hooks/useHomepageSections';
 import { uploadBannerImageApi } from '../apis/adminBannerApi';
@@ -16,47 +16,41 @@ const ImageCropModal = dynamic(() => import('../../../shared/components/media/Im
 });
 
 const getMotionSection = (sections = []) => sections.find((section) => section.type === MOTION_TYPE);
+const getMotionImages = (section) => Array.isArray(section?.content?.images)
+  ? section.content.images.flatMap((image, index) => {
+    const src = typeof image === 'string' ? image : image?.src;
+    return src ? [{
+      id: image?.id || `motion-${index}`,
+      src,
+      source: image?.source || src,
+      alt: image?.alt || '',
+      ...(image?.media_asset_id ? { media_asset_id: image.media_asset_id } : {}),
+    }] : [];
+  })
+  : [];
 
 export default function MotionImagesEditor({ sections = [], initialSection, isLoading = false, onDraftChange, activeSettingsTab = 'content', showPreview = true }) {
   const fileInputRef = useRef(null);
   const replaceIndexRef = useRef(null);
-  const initialized = useRef(false);
   const saveMutation = useSaveHomepageSections();
-  const [images, setImages] = useState([]);
-  const [isActive, setIsActive] = useState(true);
-  const [settings, setSettings] = useState({ desktop_columns: 4, mobile_columns: 1.5, show_heading: true });
-  const [heading, setHeading] = useState('GRITMODE IN MOTION');
-  const [subheading, setSubheading] = useState('');
+  const [section] = useState(() => initialSection || getMotionSection(sections));
+  const [images, setImages] = useState(() => getMotionImages(section));
+  const [isActive, setIsActive] = useState(() => section?.is_active !== false);
+  const [settings, setSettings] = useState(() => ({
+    desktop_columns: section?.settings?.desktop_columns ?? 4,
+    mobile_columns: section?.settings?.mobile_columns ?? 1.5,
+    show_heading: section?.settings?.show_heading !== false,
+  }));
+  const [heading, setHeading] = useState(() => section?.content?.heading || 'GRITMODE IN MOTION');
+  const [subheading, setSubheading] = useState(() => section?.content?.subheading || '');
   const [uploading, setUploading] = useState(false);
   const [cropEditor, setCropEditor] = useState(null);
   const [previewDevice, setPreviewDevice] = useState('desktop');
-  const section = initialSection || getMotionSection(sections);
+  const [draggingIndex, setDraggingIndex] = useState(null);
+  const draggedIndexRef = useRef(null);
 
   useEffect(() => {
-    if (isLoading || initialized.current) return;
-    const savedImages = section?.content?.images;
-    setIsActive(section?.is_active !== false);
-    setHeading(section?.content?.heading || 'GRITMODE IN MOTION');
-    setSubheading(section?.content?.subheading || '');
-    setSettings({
-      desktop_columns: section?.settings?.desktop_columns ?? 4,
-      mobile_columns: section?.settings?.mobile_columns ?? 1.5,
-      show_heading: section?.settings?.show_heading !== false,
-    });
-    setImages(Array.isArray(savedImages) ? savedImages.flatMap((image, index) => {
-      const src = typeof image === 'string' ? image : image?.src;
-      return src ? [{
-        id: image?.id || `motion-${index}`,
-        src,
-        source: image?.source || src,
-        alt: image?.alt || '',
-        ...(image?.media_asset_id ? { media_asset_id: image.media_asset_id } : {}),
-      }] : [];
-    }) : []);
-    initialized.current = true;
-  }, [isLoading, section]);
-
-  useEffect(() => {
+    if (isLoading) return;
     onDraftChange?.({
       ...(section || {}),
       type: MOTION_TYPE,
@@ -64,7 +58,7 @@ export default function MotionImagesEditor({ sections = [], initialSection, isLo
       settings: { ...(section?.settings || {}), ...settings },
       content: { ...(section?.content || {}), heading, subheading, images: images.map((image) => ({ ...image })) },
     });
-  }, [heading, images, isActive, onDraftChange, section, settings, subheading]);
+  }, [heading, images, isActive, isLoading, onDraftChange, section, settings, subheading]);
 
   const handleUpload = async (event) => {
     const files = Array.from(event.target.files || []);
@@ -130,14 +124,37 @@ export default function MotionImagesEditor({ sections = [], initialSection, isLo
     }
   };
 
-  const moveImage = (index, direction) => {
+  const moveImage = (fromIndex, toIndex) => {
     setImages((current) => {
-      const nextIndex = index + direction;
-      if (nextIndex < 0 || nextIndex >= current.length) return current;
+      if (fromIndex < 0 || toIndex < 0 || fromIndex >= current.length || toIndex >= current.length || fromIndex === toIndex) return current;
       const reordered = [...current];
-      [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
+      const [moved] = reordered.splice(fromIndex, 1);
+      reordered.splice(toIndex, 0, moved);
       return reordered;
     });
+  };
+
+  const beginImageDrag = (event, index) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggedIndexRef.current = index;
+    setDraggingIndex(index);
+  };
+
+  const finishImageDrag = (event) => {
+    const fromIndex = draggedIndexRef.current;
+    if (fromIndex === null) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-motion-image-index]');
+    const toIndex = Number(target?.getAttribute('data-motion-image-index'));
+    if (Number.isInteger(toIndex)) moveImage(fromIndex, toIndex);
+    draggedIndexRef.current = null;
+    setDraggingIndex(null);
+  };
+
+  const cancelImageDrag = () => {
+    draggedIndexRef.current = null;
+    setDraggingIndex(null);
   };
 
   const saveImages = async () => {
@@ -207,50 +224,27 @@ export default function MotionImagesEditor({ sections = [], initialSection, isLo
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {images.map((image, index) => (
-              <article key={`${image.id}-${index}`} className="min-w-0 space-y-2">
-                <div className="relative aspect-[2/3] overflow-hidden bg-neutral-100">
-                  <Image src={image.src} alt={image.alt || `Motion showcase ${index + 1}`} fill unoptimized className="object-cover" />
-                  <span className="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs font-medium text-white">
+              <article key={`${image.id}-${index}`} data-motion-image-index={index} className={`min-w-0 transition ${draggingIndex === index ? 'opacity-60' : ''}`}>
+                <div className="group relative aspect-[2/3] overflow-hidden bg-neutral-100">
+                  <button type="button" aria-label={`Thay ảnh Motion ${index + 1}`} onClick={() => { replaceIndexRef.current = index; fileInputRef.current?.click(); }} className="absolute inset-0 size-full cursor-pointer">
+                    <Image src={image.src} alt={image.alt || `Motion showcase ${index + 1}`} fill unoptimized className="object-cover" />
+                  </button>
+                  <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs font-medium text-white">
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon"
-                    className="absolute bottom-2 right-2 size-9 bg-white/95 text-black shadow-sm hover:bg-white"
-                    aria-label={`Crop ảnh Motion ${index + 1}`}
-                    title="Crop ảnh"
-                    disabled={uploading}
-                    onClick={() => setCropEditor({ id: image.id, source: image.source || image.src })}
-                  >
-                    <Crop className="size-4" />
-                  </Button>
-                </div>
-                <label className="block space-y-1 text-xs font-medium text-neutral-600">
-                  Mô tả ảnh
-                  <input
-                    value={image.alt}
-                    maxLength={300}
-                    onChange={(event) => setImages((current) => current.map((item, itemIndex) => (
-                      itemIndex === index ? { ...item, alt: event.target.value } : item
-                    )))}
-                    placeholder="Nhập mô tả ảnh"
-                    className="h-9 w-full rounded-md border border-neutral-200 bg-white px-2 text-sm font-normal text-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  />
-                </label>
-                <div className="flex gap-1">
-                  <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs" onClick={() => { replaceIndexRef.current = index; fileInputRef.current?.click(); }} disabled={uploading}>
-                    Thay ảnh
-                  </Button>
-                  <Button type="button" variant="outline" size="icon" className="size-8" onClick={() => moveImage(index, -1)} disabled={index === 0} aria-label={`Chuyển ảnh ${index + 1} lên trước`}>
-                    <ArrowUp className="size-4" />
-                  </Button>
-                  <Button type="button" variant="outline" size="icon" className="size-8" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label={`Chuyển ảnh ${index + 1} xuống sau`}>
-                    <ArrowDown className="size-4" />
-                  </Button>
-                  <Button type="button" variant="outline" size="icon" className="size-8 text-red-600 hover:text-red-700" onClick={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Xóa ảnh ${index + 1}`}>
-                    <Trash2 className="size-4" />
-                  </Button>
+                  <div className="absolute inset-2 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                    <Button type="button" variant="secondary" size="icon" className="absolute left-0 top-1/2 size-7 -translate-y-1/2 touch-none bg-white/95 text-black shadow-sm hover:bg-white" aria-label={`Kéo đổi vị trí ảnh ${index + 1}`} title="Cầm kéo để đổi vị trí" disabled={uploading} onPointerDown={(event) => beginImageDrag(event, index)} onPointerUp={finishImageDrag} onPointerCancel={cancelImageDrag} style={{ touchAction: 'none' }}>
+                      <GripVertical className="size-4" />
+                    </Button>
+                    <div className="absolute bottom-0 right-0 flex gap-1">
+                      <Button type="button" variant="secondary" size="icon" className="size-6 bg-white/95 text-black shadow-sm hover:bg-white" aria-label={`Crop ảnh Motion ${index + 1}`} title="Crop ảnh" disabled={uploading || draggingIndex !== null} onClick={() => setCropEditor({ id: image.id, source: image.source || image.src })}>
+                        <Crop className="size-3.5" />
+                      </Button>
+                      <Button type="button" variant="destructive" size="icon" className="size-6 shadow-sm" aria-label={`Xóa ảnh Motion ${index + 1}`} title="Xóa ảnh" disabled={uploading || draggingIndex !== null} onClick={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               </article>
             ))}
@@ -273,7 +267,7 @@ export default function MotionImagesEditor({ sections = [], initialSection, isLo
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={settings.show_heading} onChange={(event) => setSettings((current) => ({ ...current, show_heading: event.target.checked }))} className="size-4 accent-black" />Hiển thị tiêu đề section</label>
           </div> : null}
           {activeSettingsTab === 'style' ? <div className="rounded-lg border border-neutral-200 p-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.show_heading} onChange={(event) => setSettings((current) => ({ ...current, show_heading: event.target.checked }))} className="size-4 accent-black" />Hiển thị tiêu đề section</label></div> : null}
-          {activeSettingsTab === 'advanced' ? <div className="rounded-lg border border-neutral-200 p-4 text-sm leading-6 text-neutral-600">Mô tả ảnh, crop và thứ tự từng ảnh được chỉnh ngay trên thẻ ảnh trong tab Content. Ảnh dùng tỷ lệ 2:3, tối đa {MAX_MOTION_IMAGES} ảnh.</div> : null}
+          {activeSettingsTab === 'advanced' ? <div className="rounded-lg border border-neutral-200 p-4 text-sm leading-6 text-neutral-600">Cầm biểu tượng kéo trên ảnh để đổi thứ tự. Các nút Crop, Thay ảnh và Xóa nằm ngay trên từng ảnh. Ảnh dùng tỷ lệ 2:3, tối đa {MAX_MOTION_IMAGES} ảnh.</div> : null}
           {images.length === 0 ? <p className="text-sm text-neutral-500">Chưa có ảnh. Thêm ảnh để hiển thị phần showcase trên trang chủ.</p> : null}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5">
             <p className="text-sm text-neutral-500">Lưu thay đổi sẽ cập nhật ảnh Motion lên trang chủ ngay.</p>

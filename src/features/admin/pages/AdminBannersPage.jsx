@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Toggle } from '@/components/ui/toggle';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Monitor, Plus, Smartphone, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Crop, Eye, EyeOff, GripVertical, Monitor, Plus, Smartphone, Trash2, X } from 'lucide-react';
 import MotionImagesEditor from '../components/MotionImagesEditor';
 import AdminHomepageSectionEditor from '../components/AdminHomepageSectionEditor';
 import HomepageCanvasPreview from '../components/HomepageCanvasPreview';
@@ -17,18 +18,20 @@ import {
   useUploadHomepageMedia,
 } from '../hooks/useHomepageSections';
 import { addHeroImageApi, uploadBannerImageApi } from '../apis/adminBannerApi';
+import { useCollections } from '../../collections/hooks/useCollection';
 
 const HERO_TYPE = 'hero_banner';
 const MOTION_TYPE = 'portrait_carousel';
 const ACCEPTED_IMAGES = 'image/jpeg,image/png,image/webp';
 const ACCEPTED_MEDIA = 'image/gif,video/mp4,video/webm';
 const EMPTY_SECTIONS = [];
+const ImageCropModal = dynamic(() => import('../../../shared/components/media/ImageCropModal'), { ssr: false, loading: () => null });
 const HOMEPAGE_SECTION_TABS = [
   { type: HERO_TYPE, label: 'Hero Banner', description: 'Ảnh hoặc video mở đầu trang chủ.' },
   { type: MOTION_TYPE, label: 'GRITMODE IN MOTION', description: 'Dải ảnh dọc kéo ngang.' },
   { type: 'editorial_grid', label: 'SHOP THE COLLECTION', description: 'Các ảnh campaign dẫn tới collection.' },
   { type: 'image_text', label: 'Image & Text', description: 'Ảnh đi cùng nội dung giới thiệu.' },
-  { type: 'masonry_gallery', label: 'VISUAL DIARY', description: 'Thư viện ảnh nhiều tỷ lệ.' },
+  { type: 'masonry_gallery', label: 'GRITMODE EDITORIAL', description: 'Collage sáu ảnh với hai khung dọc hai bên.' },
   { type: 'product_grid', label: 'NEW ARRIVALS', description: 'Sản phẩm được chọn trên trang chủ.' },
 ];
 const makeHomepageSection = (type, position, heroDraft) => {
@@ -50,9 +53,9 @@ const makeHomepageSection = (type, position, heroDraft) => {
   };
   if (type === 'product_grid') return { ...common, name: 'New Arrivals', is_active: false, settings: { desktop_columns: 4, mobile_columns: 2, gap: 16, limit: 8, sort: 'newest', show_heading: true }, content: { heading: 'NEW ARRIVALS', description: '' } };
   if (type === MOTION_TYPE) return { ...common, name: 'Gritmode In Motion', is_active: false, settings: { aspect_ratio: '2:3', desktop_columns: 4, mobile_columns: 1.5, show_heading: true, show_progress: true }, content: { heading: 'GRITMODE IN MOTION', images: [] } };
-  if (type === 'editorial_grid') return { ...common, name: 'Shop The Collection', is_active: false, settings: { desktop_columns: 2, mobile_columns: 2, gap: 24, aspect_ratio: '16:9', show_heading: true }, content: { heading: 'SHOP THE COLLECTION', items: [{ src: '', title: 'BABYTEE', cta_label: 'SHOP COLLECTION' }, { src: '', title: 'BOXY T-SHIRT', cta_label: 'SHOP COLLECTION' }] } };
+  if (type === 'editorial_grid') return { ...common, name: 'Shop The Collection', is_active: false, settings: { desktop_columns: 2, mobile_columns: 2, gap: 24, aspect_ratio: '16:9', show_heading: true }, content: { heading: 'SHOP THE COLLECTION', items: [{}, {}] } };
   if (type === 'image_text') return { ...common, name: 'Image & Text', is_active: false, settings: { image_position: 'left', background: '#ffffff' }, content: { heading: '', description: '', cta_label: 'KHÁM PHÁ NGAY' } };
-  return { ...common, name: 'Visual Diary', is_active: false, settings: { desktop_columns: 4, mobile_columns: 2, gap: 8, show_heading: true }, content: { heading: 'GRITMODE VISUAL DIARY', images: [] } };
+  return { ...common, name: 'Gritmode Editorial', is_active: false, settings: { layout: 'editorial_collage', desktop_columns: 4, mobile_columns: 2, gap: 8, show_heading: true }, content: { heading: 'GRITMODE EDITORIAL', images: [] } };
 };
 
 const getHero = (sections = []) => sections.find((section) => section.type === HERO_TYPE);
@@ -142,6 +145,7 @@ const getLegacyContent = (heroData) => ({
 export default function AdminBannersPage() {
   const sectionsQuery = useAdminHomepageSections();
   const legacyQuery = useAdminHero();
+  const { collections: liveCollections = [] } = useCollections();
   const saveMutation = useSaveHomepageSections();
   const mediaMutation = useUploadHomepageMedia();
   const [savingOrder, setSavingOrder] = useState(false);
@@ -150,6 +154,9 @@ export default function AdminBannersPage() {
   const replaceImageIndex = useRef(null);
   const initialized = useRef(false);
   const [draft, setDraft] = useState(null);
+  const [heroCropEditor, setHeroCropEditor] = useState(null);
+  const [draggingHeroIndex, setDraggingHeroIndex] = useState(null);
+  const draggingHeroRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [previewDevice, setPreviewDevice] = useState('desktop');
   const [activeSectionTab, setActiveSectionTab] = useState(HERO_TYPE);
@@ -157,6 +164,7 @@ export default function AdminBannersPage() {
   const [settingsTab, setSettingsTab] = useState('content');
   const [draftSection, setDraftSection] = useState(null);
   const [sectionDrafts, setSectionDrafts] = useState({});
+  const [draggedSectionType, setDraggedSectionType] = useState(null);
   const remainingImageSlots = draft
     ? Math.max(0, 4 - draft.images.length)
     : 0;
@@ -164,6 +172,28 @@ export default function AdminBannersPage() {
   const sections = sectionsQuery.data || EMPTY_SECTIONS;
   const existingHero = getHero(sections);
   const orderedSections = [...sections].sort((a, b) => Number(a.position || 0) - Number(b.position || 0));
+
+  const saveSectionOrder = async (reordered) => {
+    if (!reordered.length) return;
+    const hero = sections.find((section) => section.type === HERO_TYPE);
+    const nextSections = reordered.map((section, index) => ({ ...section, position: index + (hero ? 1 : 0) }));
+    if (hero) nextSections.unshift({ ...hero, position: 0 });
+    const updateDraftPositions = (current) => Object.fromEntries(Object.entries(current).map(([key, sectionDraft]) => {
+      const updated = nextSections.find((section) => section.type === key);
+      return [key, updated ? { ...sectionDraft, position: updated.position } : sectionDraft];
+    }));
+    setSavingOrder(true);
+    try {
+      await saveMutation.mutateAsync(nextSections);
+      setSectionDrafts(updateDraftPositions);
+      setDraftSection((current) => {
+        if (!current) return current;
+        const updated = nextSections.find((section) => section.type === current.type);
+        return updated ? { ...current, position: updated.position } : current;
+      });
+    } catch { /* shared mutation reports the API error */ }
+    finally { setSavingOrder(false); }
+  };
 
   const moveSection = async (type, direction) => {
     if (type === HERO_TYPE) return;
@@ -173,16 +203,20 @@ export default function AdminBannersPage() {
     if (currentIndex < 0 || nextIndex < 0 || nextIndex >= movableSections.length) return;
     const reordered = [...movableSections];
     [reordered[currentIndex], reordered[nextIndex]] = [reordered[nextIndex], reordered[currentIndex]];
-    const hero = sections.find((section) => section.type === HERO_TYPE);
-    const nextSections = reordered.map((section, index) => ({ ...section, position: index + (hero ? 1 : 0) }));
-    if (hero) nextSections.unshift({ ...hero, position: 0 });
-    const updateDraftPositions = (current) => Object.fromEntries(Object.entries(current).map(([key, draft]) => {
-      const updated = nextSections.find((section) => section.type === key);
-      return [key, updated ? { ...draft, position: updated.position } : draft];
-    }));
-    setSavingOrder(true);
-    try { await saveMutation.mutateAsync(nextSections); setSectionDrafts(updateDraftPositions); } catch { /* shared mutation reports the API error */ }
-    finally { setSavingOrder(false); }
+    await saveSectionOrder(reordered);
+  };
+
+  const dropSectionOn = async (targetType) => {
+    const sourceType = draggedSectionType;
+    setDraggedSectionType(null);
+    if (!sourceType || sourceType === HERO_TYPE || sourceType === targetType) return;
+    const reordered = orderedSections.filter((section) => section.type !== HERO_TYPE);
+    const sourceIndex = reordered.findIndex((section) => section.type === sourceType);
+    const targetIndex = targetType === HERO_TYPE ? 0 : reordered.findIndex((section) => section.type === targetType);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+    const [moved] = reordered.splice(sourceIndex, 1);
+    reordered.splice(targetIndex, 0, moved);
+    await saveSectionOrder(reordered);
   };
 
   const toggleSectionVisibility = async (type) => {
@@ -283,6 +317,53 @@ export default function AdminBannersPage() {
 
   const update = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const updateHeroImage = (index, key, value) => setDraft((current) => ({ ...current, images: current.images.map((image, imageIndex) => imageIndex === index ? { ...image, [key]: value } : image) }));
+  const removeHeroImage = (index) => setDraft((current) => {
+    const images = current.images.filter((_, imageIndex) => imageIndex !== index);
+    const imageCount = Math.min(current.image_count, Math.max(1, images.length));
+    return { ...current, images, image_count: imageCount, autoplay: imageCount > 1 && current.autoplay };
+  });
+  const reorderHeroImages = (fromIndex, toIndex) => setDraft((current) => {
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= current.images.length || toIndex >= current.images.length || fromIndex === toIndex) return current;
+    const images = [...current.images];
+    const [moved] = images.splice(fromIndex, 1);
+    images.splice(toIndex, 0, moved);
+    return { ...current, images };
+  });
+  const beginHeroDrag = (event, index) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggingHeroRef.current = index;
+    setDraggingHeroIndex(index);
+  };
+  const finishHeroDrag = (event) => {
+    const fromIndex = draggingHeroRef.current;
+    if (fromIndex === null) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-hero-image-index]');
+    const toIndex = Number(target?.getAttribute('data-hero-image-index'));
+    if (Number.isInteger(toIndex)) reorderHeroImages(fromIndex, toIndex);
+    draggingHeroRef.current = null;
+    setDraggingHeroIndex(null);
+  };
+  const cancelHeroDrag = () => {
+    draggingHeroRef.current = null;
+    setDraggingHeroIndex(null);
+  };
+
+  const handleHeroCropSave = async ({ file }) => {
+    const index = heroCropEditor?.index;
+    if (index === undefined) return;
+    setUploading(true);
+    try {
+      const uploaded = await uploadBannerImageApi(file, 'banner');
+      updateHeroImage(index, 'src', uploaded.url);
+      setHeroCropEditor(null);
+    } catch (error) {
+      window.alert(error.response?.data?.message || error.message || 'Không thể lưu ảnh đã crop.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleCountChange = (count) => {
     setDraft((current) => ({
@@ -432,7 +513,7 @@ export default function AdminBannersPage() {
   const isLoading = sectionsQuery.isLoading || (!sectionsQuery.isError && legacyQuery.isLoading);
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-7 pb-16">
+    <div className="mx-auto w-full max-w-[1920px] space-y-7 pb-16">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-5">
         <div>
           <p className="text-[13px] font-medium text-neutral-500">Marketing <span className="px-1 text-neutral-300">/</span> Trang chủ</p>
@@ -454,7 +535,7 @@ export default function AdminBannersPage() {
       ) : null}
 
       {!isLoading && !sectionsQuery.isError ? (
-        <div className="grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(300px,1fr)_minmax(380px,460px)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] 2xl:grid-cols-[250px_minmax(380px,1fr)_minmax(500px,600px)]">
           <aside className="space-y-3 rounded-xl border border-neutral-200 bg-white p-3">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-sm font-semibold text-neutral-900">Sections</h2>
@@ -467,8 +548,8 @@ export default function AdminBannersPage() {
               {orderedSections.map((section) => {
                 const config = HOMEPAGE_SECTION_TABS.find((item) => item.type === section.type);
                 const selected = activeSectionTab === section.type;
-                return <article key={section.type} className={`rounded-lg border ${selected ? 'border-neutral-950 bg-neutral-50' : 'border-neutral-200 bg-white'}`}>
-                  <button type="button" onClick={() => selectSection(section.type)} className="flex min-h-12 w-full items-center gap-2 px-3 text-left">
+                return <article key={section.type} onDragOver={(event) => { if (draggedSectionType && draggedSectionType !== section.type) event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); void dropSectionOn(section.type); }} className={`rounded-lg border transition-colors ${selected ? 'border-neutral-950 bg-neutral-50' : 'border-neutral-200 bg-white'} ${draggedSectionType === section.type ? 'opacity-50' : ''}`}>
+                  <button type="button" draggable={section.type !== HERO_TYPE} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', section.type); setDraggedSectionType(section.type); }} onDragEnd={() => setDraggedSectionType(null)} onClick={() => selectSection(section.type)} className="flex min-h-12 w-full items-center gap-2 px-3 text-left cursor-grab active:cursor-grabbing">
                     <span className="text-[10px] text-neutral-400" aria-hidden="true">⠿</span><span className="min-w-0 flex-1 truncate text-xs font-semibold">{config?.label || section.name}</span>
                   </button>
                   <div className="flex justify-end gap-1 px-2 pb-2">
@@ -496,10 +577,10 @@ export default function AdminBannersPage() {
               <Button type="button" size="sm" variant={previewDevice === 'desktop' ? 'default' : 'outline'} onClick={() => setPreviewDevice('desktop')}><Monitor className="mr-1.5 size-3.5" />Desktop</Button>
               <Button type="button" size="sm" variant={previewDevice === 'mobile' ? 'default' : 'outline'} onClick={() => setPreviewDevice('mobile')}><Smartphone className="mr-1.5 size-3.5" />Mobile</Button>
             </div>
-            <HomepageCanvasPreview sections={orderedSections} selectedType={activeSectionTab} previewDevice={previewDevice} draftSection={draftSection} onSelectSection={selectSection} />
+            <HomepageCanvasPreview sections={orderedSections} collections={liveCollections} selectedType={activeSectionTab} previewDevice={previewDevice} draftSection={draftSection} onSelectSection={selectSection} />
           </main>
 
-          <aside className="min-w-0 rounded-xl border border-neutral-200 bg-white p-3 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+          <aside className="min-w-0 rounded-xl border border-neutral-200 bg-white p-3">
             <div className="mb-3 flex items-center gap-1 overflow-x-auto border-b border-neutral-200 pb-2" role="tablist" aria-label="Section settings">
               {[['content', 'Content'], ['layout', 'Layout'], ['style', 'Style'], ['advanced', 'Advanced']].map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={settingsTab === value} onClick={() => setSettingsTab(value)} className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-medium ${settingsTab === value ? 'bg-neutral-950 text-white' : 'text-neutral-600 hover:bg-neutral-100'}`}>{label}</button>)}
             </div>
@@ -550,16 +631,23 @@ export default function AdminBannersPage() {
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-start gap-3">
                       {draft.images.slice(0, draft.image_count).map((image, index) => (
+                        <div key={`hero-image-${image.src}-${index}`} data-hero-image-index={index} className={`group relative aspect-[4/5] w-36 shrink-0 overflow-hidden rounded-xl border border-[#e7e3dd] bg-[#f4f1eb] text-left shadow-sm transition sm:w-40 ${draggingHeroIndex === index ? 'opacity-60' : ''}`}>
                         <button
-                          key={`${image.src}-${index}`}
                           type="button"
                           aria-label={`Thay ảnh ${index + 1}`}
                           onClick={() => { replaceImageIndex.current = index; imageInputRef.current?.click(); }}
-                          className="group relative aspect-[4/5] w-36 shrink-0 overflow-hidden rounded-xl border border-[#e7e3dd] bg-[#f4f1eb] text-left shadow-sm sm:w-40"
+                          className="absolute inset-0 size-full cursor-pointer"
                         >
                           {image?.src ? <Image src={image.src} alt={image.alt || `Ảnh banner ${index + 1}`} fill unoptimized className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" /> : <span className="absolute inset-0 grid place-items-center text-sm text-neutral-500">Chọn ảnh {index + 1}</span>}
-                          {image?.src ? <span className="absolute inset-x-0 bottom-0 bg-black/65 px-3 py-2 text-center text-[13px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">Thay ảnh</span> : null}
                         </button>
+                        {image?.src ? <>
+                          <Button type="button" variant="secondary" size="icon" className="absolute left-2 top-1/2 size-7 -translate-y-1/2 touch-none bg-white/95 text-black shadow-sm hover:bg-white" aria-label={`Kéo đổi vị trí ảnh Hero ${index + 1}`} title="Cầm kéo để đổi vị trí" disabled={uploading} onPointerDown={(event) => beginHeroDrag(event, index)} onPointerUp={finishHeroDrag} onPointerCancel={cancelHeroDrag} style={{ touchAction: 'none' }}><GripVertical className="size-4" /></Button>
+                          <div className="absolute bottom-2 right-2 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                            <Button type="button" variant="secondary" size="icon" className="size-7 bg-white/95 text-black shadow-sm hover:bg-white" aria-label={`Crop ảnh Hero ${index + 1}`} title="Crop ảnh" disabled={uploading || draggingHeroIndex !== null} onClick={() => setHeroCropEditor({ source: image.src, index })}><Crop className="size-4" /></Button>
+                            <Button type="button" variant="destructive" size="icon" className="size-7 shadow-sm" aria-label={`Xóa ảnh Hero ${index + 1}`} title="Xóa ảnh" disabled={uploading || draggingHeroIndex !== null} onClick={() => removeHeroImage(index)}><Trash2 className="size-4" /></Button>
+                          </div>
+                        </> : null}
+                        </div>
                       ))}
                       <button
                         type="button"
@@ -705,7 +793,7 @@ export default function AdminBannersPage() {
                   {item.type === MOTION_TYPE ? <span className="grid size-full grid-cols-4 gap-1 bg-neutral-950 p-1">{[0, 1, 2, 3].map((i) => <span key={i} className="bg-neutral-500" />)}</span> : null}
                   {item.type === 'editorial_grid' ? <span className="grid size-full grid-cols-2 gap-1">{[0, 1].map((i) => <span key={i} className="bg-neutral-400" />)}</span> : null}
                   {item.type === 'image_text' ? <span className="grid size-full grid-cols-2 gap-1"><span className="bg-neutral-400" /><span className="bg-neutral-200" /></span> : null}
-                  {item.type === 'masonry_gallery' ? <span className="grid size-full grid-cols-4 items-end gap-1">{[0, 1, 2, 3].map((i) => <span key={i} className={`${i % 2 ? 'h-3/4' : 'h-full'} bg-neutral-400`} />)}</span> : null}
+                  {item.type === 'masonry_gallery' ? <span className="grid size-full grid-cols-4 grid-rows-2 gap-1"><span className="row-span-2 bg-neutral-500" /><span className="bg-neutral-300" /><span className="bg-neutral-400" /><span className="bg-neutral-300" /><span className="bg-neutral-400" /><span className="row-span-2 bg-neutral-500" /></span> : null}
                 </span>
                 <span className="block text-sm font-semibold text-neutral-900">{item.label}</span><span className="mt-1 block text-xs text-neutral-500">{added ? 'Đã thêm vào homepage' : item.description}</span>
               </button>;
@@ -713,6 +801,7 @@ export default function AdminBannersPage() {
           </div>
         </section>
       </div> : null}
+      {heroCropEditor ? <ImageCropModal source={heroCropEditor.source} profile="banner" title="Crop ảnh Hero" saveLabel="Lưu ảnh đã crop" cancelLabel="Hủy" onCancel={() => setHeroCropEditor(null)} onSave={handleHeroCropSave} /> : null}
 
     </div>
   );
