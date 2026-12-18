@@ -330,7 +330,7 @@ export default function MainLayout({ children }) {
           setActiveMegaMenu(null);
         }}
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
+        <div className="w-full px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
 
           {/* 1. Left Nav: SHOP | COLLECTIONS */}
           <div className="flex items-center gap-2 sm:gap-6 flex-1 justify-start min-w-0">
@@ -1072,18 +1072,17 @@ export default function MainLayout({ children }) {
       <footer className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-black text-neutral-600 dark:text-neutral-400">
 
         {/* Top Newsletter & Culture Section */}
-        <div className="border-b border-neutral-200 dark:border-neutral-800 py-12">
-          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
+        <div className="border-b border-neutral-800 bg-black py-7 text-white sm:py-9">
+          <div className="mx-auto flex w-full max-w-[760px] flex-col items-center gap-3 px-4 text-center sm:px-6">
             <div>
-              <span className="text-[10px] font-[550] uppercase tracking-widest text-neutral-400 block">
+              <span className="block text-xl font-black uppercase tracking-wide text-white sm:text-2xl">
                 GRITMODE® SQUAD
               </span>
-              <h3 className="font-sans font-[550] text-xl sm:text-2xl uppercase tracking-widest text-black dark:text-white mt-0.5">
-                GIA NHẬP CỘNG ĐỒNG STREETWEAR
-              </h3>
-              <p className="text-xs text-neutral-500 mt-1 font-[550] uppercase tracking-widest leading-relaxed">
+              <h3 className="mt-0.5 font-sans text-[10px] font-[550] uppercase tracking-widest text-white/75 sm:text-xs">GIA NHẬP CỘNG ĐỒNG STREETWEAR</h3>
+              <p className="mt-1 text-[10px] font-[550] uppercase tracking-widest text-white/65 sm:text-xs">
                 Nhận thông báo sớm nhất về các đợt phát hành Drop giới hạn và ưu đãi đặc quyền.
               </p>
+
             </div>
             <form
               onSubmit={(e) => {
@@ -1096,7 +1095,7 @@ export default function MainLayout({ children }) {
                   e.target.reset();
                 }
               }}
-              className="flex gap-2 w-full md:w-auto max-w-md"
+              className="flex w-full gap-2"
             >
               <input
                 name="newsletter_email"
@@ -1104,11 +1103,11 @@ export default function MainLayout({ children }) {
                 autoComplete="email"
                 placeholder="Nhập địa chỉ email của bạn..."
                 required
-                className="min-w-0 flex-1 px-4 py-3 text-xs font-[550] rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-black dark:text-white placeholder:text-neutral-400 placeholder:font-normal focus:outline-none focus:border-black dark:focus:border-white transition-all"
+                className="min-w-0 flex-1 border border-white/80 bg-transparent px-4 py-3 text-xs font-[550] text-white placeholder:text-white/60 placeholder:font-normal focus:outline-none focus:border-white transition-all"
               />
               <button
                 type="submit"
-                className="px-4 sm:px-6 py-3 text-xs font-[550] uppercase tracking-wider rounded-xl bg-black text-white dark:bg-white dark:text-black hover:opacity-85 transition-opacity cursor-pointer shrink-0"
+                className="shrink-0 bg-white px-4 py-3 text-xs font-[550] uppercase tracking-wider text-black hover:bg-neutral-200 transition-colors cursor-pointer sm:px-6"
               >
                 ĐĂNG KÝ
               </button>
@@ -1117,7 +1116,7 @@ export default function MainLayout({ children }) {
         </div>
 
         {/* Footer Navigation Columns (5 Columns) */}
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-14">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
 
             {/* Column 1: Brand & Manifesto */}

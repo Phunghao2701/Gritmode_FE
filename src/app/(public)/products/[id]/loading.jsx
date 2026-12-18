@@ -6,7 +6,7 @@ export default function ProductDetailLoading() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
         {/* Left: Gallery Skeleton */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="aspect-[3/4] w-full rounded-3xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
+          <div className="aspect-[4/5] w-full rounded-3xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
           <div className="flex gap-3">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="w-20 h-24 rounded-2xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />

@@ -1,0 +1,260 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import Image from 'next/image';
+import { ArrowDown, ArrowUp, Crop, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useSaveHomepageSections } from '../hooks/useHomepageSections';
+import { uploadBannerImageApi } from '../apis/adminBannerApi';
+
+const MOTION_TYPE = 'portrait_carousel';
+const MAX_MOTION_IMAGES = 20;
+const ImageCropModal = dynamic(() => import('../../../shared/components/media/ImageCropModal'), {
+  ssr: false,
+  loading: () => null,
+});
+
+const getMotionSection = (sections = []) => sections.find((section) => section.type === MOTION_TYPE);
+
+export default function MotionImagesEditor({ sections = [], isLoading = false }) {
+  const fileInputRef = useRef(null);
+  const replaceIndexRef = useRef(null);
+  const initialized = useRef(false);
+  const saveMutation = useSaveHomepageSections();
+  const [images, setImages] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [cropEditor, setCropEditor] = useState(null);
+  const section = getMotionSection(sections);
+
+  useEffect(() => {
+    if (isLoading || initialized.current) return;
+    const savedImages = section?.content?.images;
+    setImages(Array.isArray(savedImages) ? savedImages.flatMap((image, index) => {
+      const src = typeof image === 'string' ? image : image?.src;
+      return src ? [{
+        id: image?.id || `motion-${index}`,
+        src,
+        source: image?.source || src,
+        alt: image?.alt || '',
+        ...(image?.media_asset_id ? { media_asset_id: image.media_asset_id } : {}),
+      }] : [];
+    }) : []);
+    initialized.current = true;
+  }, [isLoading, section]);
+
+  const handleUpload = async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+    const replacingIndex = replaceIndexRef.current;
+    replaceIndexRef.current = null;
+    if (replacingIndex !== null && files.length !== 1) {
+      window.alert('Chọn một ảnh để thay ảnh hiện tại.');
+      return;
+    }
+    if (replacingIndex === null && images.length + files.length > MAX_MOTION_IMAGES) {
+      window.alert(`GRITMODE IN MOTION hỗ trợ tối đa ${MAX_MOTION_IMAGES} ảnh.`);
+      return;
+    }
+    if (files.some((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+      window.alert('Chỉ nhận ảnh JPEG, PNG hoặc WebP tối đa 10MB mỗi ảnh.');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const uploadedImages = [];
+      for (const file of files) {
+        const uploaded = await uploadBannerImageApi(file, 'lookbook');
+        uploadedImages.push({
+          id: uploaded.media_asset_id || `${Date.now()}-${uploadedImages.length}`,
+          src: uploaded.url,
+          source: uploaded.cloudinary_source_url || uploaded.url,
+          alt: file.name.replace(/\.[^.]+$/, ''),
+          ...(uploaded.media_asset_id ? { media_asset_id: uploaded.media_asset_id } : {}),
+        });
+      }
+      if (replacingIndex !== null) {
+        setImages((current) => current.map((image, index) => (
+          index === replacingIndex ? { ...uploadedImages[0], alt: image.alt } : image
+        )));
+      } else {
+        setImages((current) => [...current, ...uploadedImages]);
+      }
+    } catch (error) {
+      window.alert(error.response?.data?.message || error.message || 'Không thể tải ảnh lên.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleCropSave = async ({ file }) => {
+    const targetId = cropEditor?.id;
+    if (!targetId) return;
+    setUploading(true);
+    try {
+      const uploaded = await uploadBannerImageApi(file, 'lookbook');
+      setImages((current) => current.map((image) => image.id === targetId ? {
+        ...image,
+        src: uploaded.url,
+        source: uploaded.cloudinary_source_url || uploaded.url,
+        ...(uploaded.media_asset_id ? { media_asset_id: uploaded.media_asset_id } : {}),
+      } : image));
+      setCropEditor(null);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const moveImage = (index, direction) => {
+    setImages((current) => {
+      const nextIndex = index + direction;
+      if (nextIndex < 0 || nextIndex >= current.length) return current;
+      const reordered = [...current];
+      [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
+      return reordered;
+    });
+  };
+
+  const saveImages = async () => {
+    const currentSections = sections.filter((item) => item.type !== MOTION_TYPE);
+    const motionSection = {
+      ...(section || {}),
+      type: MOTION_TYPE,
+      name: section?.name || 'Gritmode In Motion',
+      position: section?.position ?? currentSections.length,
+      is_active: section?.is_active ?? true,
+      settings: {
+        ...(section?.settings || {}),
+        aspect_ratio: '2:3',
+        desktop_columns: section?.settings?.desktop_columns ?? 4,
+        mobile_columns: section?.settings?.mobile_columns ?? 1.5,
+        show_heading: section?.settings?.show_heading ?? true,
+      },
+      content: {
+        ...(section?.content || {}),
+        heading: section?.content?.heading || 'GRITMODE IN MOTION',
+        images: images.map((image) => ({ ...image })),
+      },
+    };
+    const nextSections = [...currentSections, motionSection]
+      .sort((a, b) => a.position - b.position)
+      .map((item, position) => ({ ...item, position }));
+    try {
+      await saveMutation.mutateAsync(nextSections);
+    } catch {
+      // The shared mutation displays the server error.
+    }
+  };
+
+  return (
+    <section className="space-y-6 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-200 pb-5">
+        <div>
+          <p className="text-sm font-medium text-neutral-500">Nội dung trang chủ</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950">GRITMODE IN MOTION</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
+            Quản lý bộ ảnh showcase độc lập với sản phẩm. Ảnh được hiển thị theo thứ tự bên dưới, tỉ lệ 2:3.
+          </p>
+        </div>
+        <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-sm text-neutral-600">
+          {images.length}/{MAX_MOTION_IMAGES} ảnh
+        </span>
+      </div>
+
+      {isLoading ? <div className="h-40 animate-pulse rounded-xl bg-neutral-100" /> : (
+        <>
+          <input
+            ref={fileInputRef}
+            hidden
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            onChange={handleUpload}
+          />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {images.map((image, index) => (
+              <article key={`${image.id}-${index}`} className="min-w-0 space-y-2">
+                <div className="relative aspect-[2/3] overflow-hidden bg-neutral-100">
+                  <Image src={image.src} alt={image.alt || `Motion showcase ${index + 1}`} fill unoptimized className="object-cover" />
+                  <span className="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs font-medium text-white">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    className="absolute bottom-2 right-2 size-9 bg-white/95 text-black shadow-sm hover:bg-white"
+                    aria-label={`Crop ảnh Motion ${index + 1}`}
+                    title="Crop ảnh"
+                    disabled={uploading}
+                    onClick={() => setCropEditor({ id: image.id, source: image.source || image.src })}
+                  >
+                    <Crop className="size-4" />
+                  </Button>
+                </div>
+                <label className="block space-y-1 text-xs font-medium text-neutral-600">
+                  Mô tả ảnh
+                  <input
+                    value={image.alt}
+                    maxLength={300}
+                    onChange={(event) => setImages((current) => current.map((item, itemIndex) => (
+                      itemIndex === index ? { ...item, alt: event.target.value } : item
+                    )))}
+                    placeholder="Nhập mô tả ảnh"
+                    className="h-9 w-full rounded-md border border-neutral-200 bg-white px-2 text-sm font-normal text-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  />
+                </label>
+                <div className="flex gap-1">
+                  <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs" onClick={() => { replaceIndexRef.current = index; fileInputRef.current?.click(); }} disabled={uploading}>
+                    Thay ảnh
+                  </Button>
+                  <Button type="button" variant="outline" size="icon" className="size-8" onClick={() => moveImage(index, -1)} disabled={index === 0} aria-label={`Chuyển ảnh ${index + 1} lên trước`}>
+                    <ArrowUp className="size-4" />
+                  </Button>
+                  <Button type="button" variant="outline" size="icon" className="size-8" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label={`Chuyển ảnh ${index + 1} xuống sau`}>
+                    <ArrowDown className="size-4" />
+                  </Button>
+                  <Button type="button" variant="outline" size="icon" className="size-8 text-red-600 hover:text-red-700" onClick={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Xóa ảnh ${index + 1}`}>
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              </article>
+            ))}
+            {images.length < MAX_MOTION_IMAGES ? (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="flex aspect-[2/3] flex-col items-center justify-center gap-2 border border-dashed border-neutral-300 bg-neutral-50 text-sm font-medium text-neutral-700 transition hover:border-neutral-600 hover:bg-neutral-100 disabled:cursor-wait disabled:opacity-60"
+              >
+                <span className="text-3xl leading-none" aria-hidden="true">+</span>
+                {uploading ? 'Đang tải ảnh…' : 'Thêm ảnh showcase'}
+                <span className="px-3 text-center text-xs font-normal text-neutral-500">JPEG, PNG hoặc WebP · tối đa 10MB</span>
+              </button>
+            ) : null}
+          </div>
+          {images.length === 0 ? <p className="text-sm text-neutral-500">Chưa có ảnh. Thêm ảnh để hiển thị phần showcase trên trang chủ.</p> : null}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5">
+            <p className="text-sm text-neutral-500">Lưu thay đổi sẽ cập nhật ảnh Motion lên trang chủ ngay.</p>
+            <Button type="button" className="rounded-full px-5" onClick={saveImages} disabled={uploading || saveMutation.isPending || isLoading}>
+              {saveMutation.isPending ? 'Đang lưu…' : 'Lưu ảnh Motion'}
+            </Button>
+          </div>
+        </>
+      )}
+      {cropEditor ? (
+        <ImageCropModal
+          source={cropEditor.source}
+          profile="lookbook"
+          title="Crop ảnh Motion"
+          saveLabel="Lưu ảnh đã crop"
+          cancelLabel="Hủy"
+          onCancel={() => setCropEditor(null)}
+          onSave={handleCropSave}
+        />
+      ) : null}
+    </section>
+  );
+}

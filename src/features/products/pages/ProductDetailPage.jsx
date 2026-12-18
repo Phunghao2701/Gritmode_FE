@@ -294,7 +294,7 @@ export default function ProductDetailPage() {
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
           <div className="lg:col-span-7">
-            <div className="aspect-[3/4] w-full rounded-3xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
+            <div className="aspect-[4/5] w-full rounded-3xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
           </div>
           <div className="lg:col-span-5 space-y-6">
             <LoadingSkeleton height="1.5rem" width="30%" className="rounded-lg" />
@@ -407,7 +407,7 @@ export default function ProductDetailPage() {
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
             onClick={openLightbox}
-            className="group relative aspect-[3/4] w-full rounded-3xl overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 shadow-sm flex items-center justify-center select-none cursor-pointer"
+            className="group relative aspect-[4/5] w-full rounded-3xl overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 shadow-sm flex items-center justify-center select-none cursor-pointer"
           >
             {currentImageSource ? (
               <div className="relative w-full h-full">

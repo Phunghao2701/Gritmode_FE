@@ -1,13 +1,23 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ProductCard from '../../products/components/ProductCard';
-import { useProducts, useCategories } from '../../products/hooks/useProducts';
+import { useProducts } from '../../products/hooks/useProducts';
 import { useBanners } from '../hooks/useBanners';
-import LoadingSkeleton from '../../../shared/components/LoadingSkeleton';
-import EmptyState from '../../../shared/components/EmptyState';
-import ErrorState from '../../../shared/components/ErrorState';
+import { usePublicHomepageSections } from '../../admin/hooks/useHomepageSections';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from '@/components/ui/carousel';
+import { Skeleton } from '@/components/ui/skeleton';
+import SectionHeading from '../components/SectionHeading';
 import {
   getProductImageSrcSet,
   getSizedProductImageUrl,
@@ -18,17 +28,45 @@ const HERO_IMAGE_WIDTHS = [640, 750, 828, 1080, 1280, 1440, 1920];
 
 export default function LandingPage() {
   const router = useRouter();
-  const [activeCategoryId, setActiveCategoryId] = useState('');
+  const swipeCueRef = useRef(null);
+  const mobileHeroTrackRef = useRef(null);
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [loadedHeroIndexes, setLoadedHeroIndexes] = useState([0]);
 
-  const { data: dbCategories = [] } = useCategories();
-  const { data: heroData, isError: isHeroError, refetch: refetchHero } = useBanners();
+  const handleCarouselPointerMove = (event) => {
+    if (event.pointerType === 'touch' || !swipeCueRef.current) return;
 
-  const heroSettings = heroData?.settings || {};
+    const bounds = event.currentTarget.getBoundingClientRect();
+    swipeCueRef.current.style.left = `${event.clientX - bounds.left}px`;
+    swipeCueRef.current.style.top = `${event.clientY - bounds.top}px`;
+    swipeCueRef.current.style.opacity = '1';
+  };
+
+  const hideCarouselPointerCue = () => {
+    if (swipeCueRef.current) swipeCueRef.current.style.opacity = '0';
+  };
+
+  const { data: heroData, isError: isHeroError, refetch: refetchHero } = useBanners();
+  const { data: homepageSections = [] } = usePublicHomepageSections();
+  const homepageHero = homepageSections.find((section) => section.type === 'hero_banner');
+  const portraitSectionEntry = homepageSections.find((section) => section.type === 'portrait_carousel');
+  const portraitSection = portraitSectionEntry?.is_active === false ? null : portraitSectionEntry;
+  const editorialSectionEntry = homepageSections.find((section) => section.type === 'editorial_grid');
+  const editorialSection = editorialSectionEntry?.is_active === false ? null : editorialSectionEntry;
+  const heroContent = homepageHero?.content || {};
+  const heroSettings = homepageHero ? {
+    title: heroContent.heading,
+    subtitle: heroContent.subtitle,
+    description: heroContent.description,
+  } : (heroData?.settings || {});
+  const heroMediaMode = homepageHero ? (heroContent.media_mode || 'images') : 'images';
+  const heroMediaUrl = heroContent.media_url || '';
+  const heroAutoplay = homepageHero ? homepageHero.settings?.autoplay === true : true;
+  const heroImageCount = homepageHero
+    ? Math.min(4, Math.max(1, Number(homepageHero.settings?.image_count) || heroContent.images?.length || 1))
+    : undefined;
 
   const { products, isLoadingProducts: isLoading, isError: isProductsError, refetch: refetchProducts } = useProducts({
-    category_id: activeCategoryId || undefined,
     sort: 'newest',
     limit: 10,
     include_total: false,
@@ -50,12 +88,89 @@ export default function LandingPage() {
   }, [products]);
 
   const heroSlides = useMemo(() => {
+    if (homepageHero) {
+      if (homepageHero.is_active === false || heroMediaMode !== 'images') return [];
+      return (heroContent.images || []).slice(0, heroImageCount).filter((image) => image?.src).map((image, index) => ({
+        id: image.id || image.banner_id || index,
+        image: image.src,
+      }));
+    }
     const uploadedSlides = (heroData?.slides || []).filter((b) => b.is_active !== false);
     return uploadedSlides.map((b) => ({
       id: b.banner_id,
       image: b.image_url,
     }));
-  }, [heroData?.slides]);
+  }, [heroData?.slides, homepageHero, heroContent.images, heroImageCount, heroMediaMode]);
+  const isHeroSlideshow = heroSlides.length > 1 && heroAutoplay;
+  const motionImages = useMemo(() => {
+    const configuredImages = portraitSection?.content?.images;
+    if (!Array.isArray(configuredImages)) return [];
+    return configuredImages.flatMap((image, index) => {
+      const src = typeof image === 'string' ? image : image?.src;
+      return src ? [{
+        id: image?.id || `motion-${index}`,
+        src,
+        alt: image?.alt || 'Gritmode in motion',
+      }] : [];
+    });
+  }, [portraitSection]);
+  const editorialImages = useMemo(() => {
+    const configuredItems = editorialSection?.content?.items;
+    if (Array.isArray(configuredItems) && configuredItems.length > 0) {
+      return configuredItems.flatMap((item, index) => {
+        const src = item?.src || item?.url_product_image;
+        return src ? [{
+          id: item.id || `editorial-item-${index}`,
+          src,
+          alt: item.alt || item.title || 'Gritmode streetwear editorial',
+          href: item.href || null,
+          heading: item.title || 'Gritmode',
+          ctaLabel: item.cta_label || 'SHOP COLLECTION',
+        }] : [];
+      }).slice(0, 2);
+    }
+
+    const configuredImages = editorialSection?.content?.images;
+    if (Array.isArray(configuredImages) && configuredImages.length > 0) {
+      return configuredImages.flatMap((image, index) => {
+        const src = typeof image === 'string' ? image : image?.src || image?.url_product_image;
+        return src ? [{
+          id: image?.id || `editorial-${index}`,
+          src,
+          alt: image?.alt || 'Gritmode streetwear editorial',
+          href: image?.href || null,
+          heading: image?.heading || image?.title || 'Gritmode',
+          ctaLabel: image?.cta_label || 'SHOP COLLECTION',
+        }] : [];
+      }).slice(0, 2);
+    }
+
+    if (editorialSectionEntry) return [];
+
+    const categories = [
+      { label: 'BABYTEE', pattern: /baby\s?tee/i },
+      { label: 'BOXY T-SHIRT', pattern: /boxy\s+t-?shirt/i },
+    ];
+    const categoryImages = categories.flatMap(({ label, pattern }) => {
+      const product = products.find((item) => pattern.test(item.name_product || ''));
+      if (!product || !Array.isArray(product.images)) return [];
+      const image = product.images.find((candidate, index) => (
+        index > 0 && (typeof candidate === 'string' || candidate?.url_product_image || candidate?.src)
+      ));
+      const src = typeof image === 'string' ? image : image?.url_product_image || image?.src;
+      if (!src) return [];
+      return [{
+        id: `editorial-${product.product_id || product.id || label}`,
+        src,
+        alt: `${label} streetwear lookbook`,
+        href: `/products/${product.slug_product || product.product_id || product.id}`,
+        heading: label,
+        ctaLabel: 'SHOP COLLECTION',
+      }];
+    });
+
+    return categoryImages;
+  }, [editorialSection, editorialSectionEntry, products]);
 
   const handleHeroClick = () => {
     router.push('/products?sort=newest');
@@ -74,27 +189,26 @@ export default function LandingPage() {
   }, [activeHeroIndex, heroSlides.length]);
 
   useEffect(() => {
-    if (heroSlides.length < 2) return undefined;
+    if (heroSlides.length < 2 || !heroAutoplay) return undefined;
 
     const timer = window.setInterval(() => {
       setActiveHeroIndex((current) => (current + 1) % heroSlides.length);
     }, 4000);
 
     return () => window.clearInterval(timer);
-  }, [heroSlides.length]);
+  }, [heroSlides.length, heroAutoplay]);
 
-  const filterTabs = [
-    { id: '', label: 'TẤT CẢ' },
-    ...dbCategories.map((cat) => ({
-      id: String(cat.category_id || cat.id),
-      label: cat.name_category || cat.name,
-    })),
-  ];
+  useEffect(() => {
+    const track = mobileHeroTrackRef.current;
+    if (heroSlides.length < 2 || !track) return;
+    track.scrollTo({ left: activeHeroIndex * track.clientWidth, behavior: 'smooth' });
+  }, [activeHeroIndex, heroSlides.length]);
 
   return (
-    <div className="space-y-16 sm:space-y-24 pb-24 -mt-20">
+    <div className="space-y-8 sm:space-y-12 pb-24 -mt-20">
       
       {/* 1. Cinematic Streetwear Hero Banner */}
+      {homepageHero?.is_active === false ? null : (
       <section className="relative min-h-[75vh] sm:min-h-[92vh] text-white bg-black overflow-hidden select-none">
         <div
           onClick={handleHeroClick}
@@ -102,20 +216,76 @@ export default function LandingPage() {
         >
           {isHeroError ? (
             <div className="absolute inset-0 flex items-center justify-center bg-neutral-950 p-6">
-              <ErrorState onRetry={refetchHero} className="w-full max-w-md border-white/20 bg-black/40 text-white" />
+              <Alert variant="destructive" className="max-w-md border-white/20 bg-black/40 text-white">
+                <AlertTitle>Không tải được banner</AlertTitle>
+                <AlertDescription className="text-white/70">Kết nối đang gặp sự cố. Hãy thử tải lại.</AlertDescription>
+                <Button variant="outline" size="sm" onClick={refetchHero} className="mt-5">Thử lại</Button>
+              </Alert>
             </div>
+          ) : homepageHero?.is_active !== false && heroMediaMode === 'video' && heroMediaUrl ? (
+            <video src={heroMediaUrl} muted autoPlay={heroAutoplay} loop playsInline className="absolute inset-0 size-full object-cover" />
+          ) : homepageHero?.is_active !== false && heroMediaMode === 'gif' && heroMediaUrl ? (
+            <img src={heroMediaUrl} alt={heroSettings?.title || 'Gritmode campaign'} className="absolute inset-0 size-full object-cover" />
           ) : heroSlides.length > 0 ? (
-            heroSlides.map((slide, index) => {
-              const isActive = index === activeHeroIndex;
-              return (
-                <div
-                  key={slide.id || index}
-                  className={`absolute inset-0 w-full h-full transition-[opacity,transform] duration-1000 ease-in-out motion-reduce:transition-none ${
-                    isActive ? 'opacity-100 scale-100 z-10' : 'opacity-0 scale-[1.02] z-0 pointer-events-none'
-                  }`}
-                  aria-hidden={!isActive}
-                >
-                  {loadedHeroIndexes.includes(index) && (
+            <>
+              <div className="absolute inset-0 hidden md:block">
+                {isHeroSlideshow ? heroSlides.map((slide, index) => {
+                  const isActive = index === activeHeroIndex;
+                  return (
+                    <div
+                      key={slide.id || index}
+                      className={`absolute inset-0 h-full w-full transition-[opacity,transform] duration-1000 ease-in-out motion-reduce:transition-none ${
+                        isActive ? 'z-10 scale-100 opacity-100' : 'pointer-events-none z-0 scale-[1.02] opacity-0'
+                      }`}
+                      aria-hidden={!isActive}
+                    >
+                      {loadedHeroIndexes.includes(index) && (
+                        <img
+                          src={getSizedProductImageUrl(slide.image, 1920)}
+                          srcSet={getProductImageSrcSet(slide.image, HERO_IMAGE_WIDTHS)}
+                          alt={heroSettings?.title || 'Gritmode Hero'}
+                          loading={index === 0 ? 'eager' : 'lazy'}
+                          fetchPriority={index === 0 ? 'high' : 'low'}
+                          decoding="async"
+                          sizes="100vw"
+                          className="absolute inset-0 size-full object-cover object-center sm:object-[center_15%]"
+                        />
+                      )}
+                    </div>
+                  );
+                }) : (
+                  <div className="absolute inset-0 grid grid-flow-col auto-cols-fr">
+                    {heroSlides.map((slide, index) => (
+                      <div key={slide.id || index} className="relative min-w-0 overflow-hidden">
+                        <img
+                          src={getSizedProductImageUrl(slide.image, 1920)}
+                          srcSet={getProductImageSrcSet(slide.image, HERO_IMAGE_WIDTHS)}
+                          alt={heroSettings?.title || 'Gritmode Hero'}
+                          loading={index === 0 ? 'eager' : 'lazy'}
+                          fetchPriority={index === 0 ? 'high' : 'low'}
+                          decoding="async"
+                          sizes={`${Math.round(100 / heroSlides.length)}vw`}
+                          className="size-full object-cover object-center sm:object-[center_15%]"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div
+                ref={mobileHeroTrackRef}
+                onScroll={(event) => {
+                  const width = event.currentTarget.clientWidth;
+                  if (!width || heroSlides.length < 2) return;
+                  const nextIndex = Math.round(event.currentTarget.scrollLeft / width);
+                  setActiveHeroIndex((current) => current === nextIndex ? current : nextIndex);
+                }}
+                className="absolute inset-0 flex snap-x snap-mandatory overflow-x-auto md:hidden"
+                style={{ scrollbarWidth: 'none' }}
+                aria-label="Vuốt ngang để xem ảnh Hero"
+              >
+                {heroSlides.map((slide, index) => (
+                  <div key={slide.id || index} className="relative min-w-full snap-center">
                     <img
                       src={getSizedProductImageUrl(slide.image, 1920)}
                       srcSet={getProductImageSrcSet(slide.image, HERO_IMAGE_WIDTHS)}
@@ -124,12 +294,14 @@ export default function LandingPage() {
                       fetchPriority={index === 0 ? 'high' : 'low'}
                       decoding="async"
                       sizes="100vw"
-                      className="absolute inset-0 size-full object-cover object-center sm:object-[center_15%]"
+                      className="size-full object-cover object-center"
                     />
-                  )}
-                </div>
-              );
-            })
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : homepageHero?.is_active === false ? (
+            <div className="absolute inset-0 bg-neutral-950" />
           ) : (
             <div className="absolute inset-0 bg-neutral-950">
               {/* Subtle streetwear ambient gradient & grid background */}
@@ -153,7 +325,7 @@ export default function LandingPage() {
               {heroSettings?.description || 'Thời trang đường phố Việt Nam định hình phong cách độc bản, tự do và đậm chất bụi bặm.'}
             </p>
             <div className="pt-3">
-              <button 
+              <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -167,18 +339,20 @@ export default function LandingPage() {
           </div>
 
           {heroSlides.length > 1 && (
-            <div className="relative z-20 flex justify-center gap-2 mt-4" aria-label="Chọn ảnh giới thiệu">
+            <div className={`relative z-20 mt-4 flex justify-center gap-2 ${isHeroSlideshow ? '' : 'md:hidden'}`} aria-label="Chọn ảnh giới thiệu">
               {heroSlides.map((slide, index) => (
-                <button
+                <Button
                   key={slide.id || index}
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   aria-label={`Xem ảnh ${index + 1}`}
                   aria-current={index === activeHeroIndex}
                   onClick={(event) => {
                     event.stopPropagation();
                     setActiveHeroIndex(index);
                   }}
-                  className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer ${
+                  className={`min-h-0 h-1.5 rounded-full p-0 transition-all duration-500 ${
                     index === activeHeroIndex ? 'w-8 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'
                   }`}
                 />
@@ -187,85 +361,193 @@ export default function LandingPage() {
           )}
         </div>
       </section>
+      )}
 
 
       {/* 3. New Arrivals Catalog Section */}
-      <section className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <section className="w-full px-4 sm:px-6 lg:px-8 space-y-4">
         
-        {/* Header with Title and Dynamic Category Filter Tabs */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-4">
-          <div>
-            <h2 className="font-sans font-black text-2xl sm:text-3xl lg:text-4xl text-black dark:text-white tracking-widest uppercase mt-0.5">
-              New Arrivals
-            </h2>
-          </div>
-
-          {/* Sub-category Filter Tabs */}
-          <div className="flex items-center gap-6 overflow-x-auto pb-1 text-md text-neutral-400 select-none scrollbar-none">
-            {filterTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveCategoryId(tab.id)}
-                className={`transition-all whitespace-nowrap cursor-pointer uppercase py-1 ${
-                  activeCategoryId === tab.id
-                    ? 'text-black dark:text-white font-[550] border-b-2 border-black dark:border-white'
-                    : 'font-normal text-neutral-400 hover:text-black dark:hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <SectionHeading
+          action={(
+            <Link
+              href="/products"
+              className="whitespace-nowrap border-b-2 border-black py-1 text-xs font-[550] uppercase text-black transition-all hover:text-neutral-500 dark:border-white dark:text-white sm:text-sm"
+            >
+              VIEW ALL
+            </Link>
+          )}
+        >
+          New Arrivals
+        </SectionHeading>
 
         {/* 5-Column Product Grid or Empty State */}
         {isLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
-            {Array.from({ length: 10 }, (_, index) => index + 1).map((n) => (
-              <div key={n} className="space-y-3">
-                <div className="aspect-[3/4] w-full rounded-2xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
-                <div className="min-h-[5rem] space-y-1 px-1">
-                  <LoadingSkeleton height="0.75rem" width="50%" className="rounded-lg" />
-                  <LoadingSkeleton height="1rem" width="75%" className="rounded-lg" />
-                  <LoadingSkeleton height="1rem" width="45%" className="rounded-lg" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <Carousel
+            opts={{ align: 'start', dragFree: true }}
+            aria-label="Sản phẩm mới. Vuốt ngang để xem thêm"
+            tabIndex={0}
+            className="w-full"
+          >
+            <CarouselContent style={{ touchAction: 'pan-y pinch-zoom' }}>
+              {Array.from({ length: 10 }, (_, index) => index + 1).map((n) => (
+                <CarouselItem key={n} className="basis-[54%] space-y-3 sm:basis-[36%] md:basis-[30%] lg:basis-1/4">
+                  <div className="min-w-0">
+                    <Skeleton className="aspect-[4/5] w-full" />
+                    <div className="min-h-[5rem] space-y-2 px-1 pt-1">
+                      <Skeleton className="h-3 w-1/2" />
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-[45%]" />
+                    </div>
+                  </div>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </Carousel>
         ) : isProductsError ? (
-          <ErrorState onRetry={refetchProducts} />
+          <Alert variant="destructive">
+            <AlertTitle>Không tải được sản phẩm</AlertTitle>
+            <AlertDescription>Kết nối đang gặp sự cố. Hãy thử lại sau.</AlertDescription>
+            <Button variant="outline" size="sm" onClick={refetchProducts} className="mt-5">Thử lại</Button>
+          </Alert>
         ) : products.length === 0 ? (
           <div className="py-16">
-            <EmptyState
-              title="Chưa có sản phẩm"
-              description="Hiện chưa có sản phẩm nào trong danh mục này. Vui lòng quay lại sau hoặc khám phá các danh mục khác."
-              icon="solar:bag-smile-linear"
-              actionLabel={activeCategoryId ? "Xem tất cả sản phẩm" : undefined}
-              onAction={activeCategoryId ? () => setActiveCategoryId('') : undefined}
-            />
+            <Alert>
+              <AlertTitle>Chưa có sản phẩm</AlertTitle>
+              <AlertDescription>Hiện chưa có sản phẩm trong danh mục này. Hãy quay lại sau hoặc xem các danh mục khác.</AlertDescription>
+            </Alert>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6 animate-fade-in">
-            {products.map((product) => (
-              <ProductCard key={product.id || product.product_id} product={product} />
-            ))}
-          </div>
-        )}
-
-        {/* View All Products CTA */}
-        <div className="text-center pt-6">
-          <button
-            type="button"
-            onClick={() => router.push('/products')}
-            className="px-8 py-3.5 rounded-full border-2 border-black dark:border-white text-black dark:text-white text-xs font-[550] uppercase tracking-widest hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all duration-300 shadow-md cursor-pointer"
+          <Carousel
+            opts={{ align: 'start', dragFree: true }}
+            aria-label="Sản phẩm mới. Vuốt ngang để xem thêm"
+            tabIndex={0}
+            onPointerMove={handleCarouselPointerMove}
+            onPointerLeave={hideCarouselPointerCue}
+            className="group w-full animate-fade-in"
           >
-            Xem tất cả bộ sưu tập
-          </button>
-        </div>
+            <CarouselContent style={{ touchAction: 'pan-y pinch-zoom' }}>
+              {products.map((product) => (
+                <CarouselItem
+                  key={product.id || product.product_id}
+                  className="basis-[54%] sm:basis-[36%] md:basis-[30%] lg:basis-1/4"
+                >
+                  <ProductCard product={product} />
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            <div
+              ref={swipeCueRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-10 hidden size-28 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-sm font-semibold uppercase tracking-wide text-black opacity-0 shadow-xl transition-opacity duration-150 md:flex"
+            >
+              Swipe
+            </div>
+            <CarouselPrevious
+              aria-label="Sản phẩm trước"
+              variant="outline"
+              className="left-3 z-20 size-11 border-neutral-300 bg-white text-black opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:opacity-0 group-hover:disabled:opacity-50 group-focus-within:disabled:opacity-50"
+            />
+            <CarouselNext
+              aria-label="Sản phẩm tiếp theo"
+              variant="outline"
+              className="right-3 z-20 size-11 border-neutral-300 bg-white text-black opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            />
+          </Carousel>
+        )}
 
       </section>
 
+      {portraitSectionEntry?.is_active !== false && motionImages.length > 0 && (
+        <section className="bg-black px-4 py-10 text-white sm:px-6 sm:py-12 lg:px-8">
+          <div className="w-full space-y-3">
+            <Carousel
+              opts={{ align: 'start', dragFree: true }}
+              aria-label="Gritmode in Motion lookbook"
+              className="group"
+            >
+              <SectionHeading
+                variant="inverse"
+                action={(
+                  <div className="flex items-center gap-2">
+                    <CarouselPrevious
+                      aria-label="Previous lookbook images"
+                      variant="outline"
+                      className="static size-8 translate-y-0 border-white/40 bg-transparent text-white hover:bg-white hover:text-black disabled:opacity-30"
+                    />
+                    <CarouselNext
+                      aria-label="Next lookbook images"
+                      variant="outline"
+                      className="static size-8 translate-y-0 border-white/40 bg-transparent text-white hover:bg-white hover:text-black disabled:opacity-30"
+                    />
+                  </div>
+                )}
+              >
+                {portraitSection?.content?.heading || 'GRITMODE IN MOTION'}
+              </SectionHeading>
+              <CarouselContent className="-ml-1" style={{ touchAction: 'pan-y pinch-zoom' }}>
+                {motionImages.map((image) => {
+                  return (
+                    <CarouselItem key={image.id} className="basis-1/4 pl-1">
+                      <div className="overflow-hidden bg-neutral-900">
+                        <img
+                          src={getSizedProductImageUrl(image.src, 640)}
+                          alt={image.alt}
+                          loading="lazy"
+                          decoding="async"
+                          className="aspect-[2/3] w-full object-cover transition-transform duration-500 hover:scale-[1.02]"
+                        />
+                      </div>
+                    </CarouselItem>
+                  );
+                })}
+              </CarouselContent>
+            </Carousel>
+          </div>
+        </section>
+      )}
+
+      {editorialImages.length > 0 && (
+        <section className="w-full bg-white px-4 py-5 text-black sm:px-6 lg:px-8">
+          <div className="mx-auto w-[80vw]">
+            <SectionHeading>SHOP THE COLLECTION</SectionHeading>
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+              {editorialImages.map((image) => (
+                <article key={image.id} className="min-w-0 bg-white">
+                  {image.href ? (
+                    <Link href={image.href} aria-label={`Shop ${image.heading}`} className="group block overflow-hidden bg-neutral-100">
+                      <img
+                        src={getSizedProductImageUrl(image.src, 960)}
+                        alt={image.alt}
+                        loading="lazy"
+                        decoding="async"
+                        className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                      />
+                    </Link>
+                  ) : (
+                    <div className="overflow-hidden bg-neutral-100">
+                      <img
+                        src={getSizedProductImageUrl(image.src, 960)}
+                        alt={image.alt}
+                        loading="lazy"
+                        decoding="async"
+                        className="aspect-[4/5] w-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="pt-2 text-left">
+                    <h3 className="truncate text-xs font-semibold uppercase tracking-wide sm:text-sm">{image.heading}</h3>
+                    {image.href && (
+                      <Link href={image.href} className="mt-1 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-neutral-500 hover:text-black sm:text-xs">
+                        {image.ctaLabel || 'SHOP COLLECTION'} <span aria-hidden="true">↗</span>
+                      </Link>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

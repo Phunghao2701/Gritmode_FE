@@ -49,7 +49,7 @@ export default function ProductCard({ product }) {
       className="group cursor-pointer select-none flex flex-col space-y-3 relative transition-all duration-300"
     >
       {/* Product Image Lookbook Container */}
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 flex items-center justify-center transition-all duration-300 shadow-sm">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-none bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 flex items-center justify-center transition-all duration-300 shadow-sm">
         {/* Product Photo */}
         {thumbnail ? (
           <Image

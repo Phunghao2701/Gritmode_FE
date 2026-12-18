@@ -47,7 +47,7 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
     {
       group: 'Marketing',
       items: [
-        { label: 'Banner Trang Chủ', path: ROUTES.ADMIN_BANNERS, icon: 'solar:gallery-edit-bold-duotone' },
+        { label: 'Bố cục trang chủ', path: ROUTES.ADMIN_BANNERS, icon: 'solar:gallery-edit-bold-duotone' },
       ]
     },
     {
