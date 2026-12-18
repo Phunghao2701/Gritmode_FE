@@ -139,7 +139,7 @@ export default function LandingPage() {
       image: b.image_url,
       href: b.link_url || '',
     }));
-  }, [heroData?.slides, homepageHero, heroContent.images, heroImageCount, heroMediaMode]);
+  }, [heroData?.slides, homepageHero, heroContent.images, heroContent.href, heroImageCount, heroMediaMode]);
   const isHeroSlideshow = heroSlides.length > 1 && heroAutoplay;
   const motionImages = useMemo(() => {
     const configuredImages = portraitSection?.content?.images;
