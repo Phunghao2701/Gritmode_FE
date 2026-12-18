@@ -10,8 +10,12 @@ import { uploadBannerImageApi } from '../apis/adminBannerApi';
 import { useCategories } from '../../categories/hooks/useCategory';
 import { useCollections } from '../../collections/hooks/useCollection';
 import {
+  FREEFORM_GALLERY_PRESETS,
   EDITORIAL_GALLERY_LAYOUTS,
+  getAsymmetricPortraitLayout,
   getEditorialGalleryImages,
+  isAsymmetricPortraitLayoutValid,
+  isAsymmetricPortraitPreset,
   normalizeEditorialLayout,
 } from '@/shared/utils/homepageEditorialLayouts';
 
@@ -30,6 +34,7 @@ const getHomepageImageProfile = (section, target) => {
     return String(section.settings?.aspect_ratio || '16:9').split(':').map(Number)[0] >= 1 ? 'banner' : 'lookbook';
   }
   if (section.type === 'masonry_gallery') {
+    if (isAsymmetricPortraitPreset(section)) return 'lookbook';
     const image = target.field === 'rows'
       ? section.content.rows?.[target.rowIndex]?.images?.[target.index]
       : section.content.images?.find((item, index) => (Number.isInteger(item.slot_index) ? item.slot_index : index) === target.index);
@@ -199,6 +204,8 @@ function SectionPreview({ section, type, device }) {
   const items = type === 'editorial_grid' ? (content.items || []).filter((item) => item.src).slice(0, 2) : [];
   const images = (content.images || []).filter((image) => image.src);
   const rows = Array.isArray(content.rows) && content.rows.length ? content.rows : (images.length ? [{ id: 'preview-row', images: images.slice(0, 2) }] : []);
+  const isAsymmetricPortrait = isAsymmetricPortraitPreset(section);
+  const freeformPreset = isAsymmetricPortrait ? getAsymmetricPortraitLayout(section.settings, device) : null;
   return (
     <div className={`overflow-hidden border border-neutral-200 bg-white text-neutral-950 ${widthClass}`}>
       {type === 'product_grid' ? <div className="p-4 sm:p-6">
@@ -213,16 +220,37 @@ function SectionPreview({ section, type, device }) {
         {content.image?.src ? <Image src={content.image.src} alt={content.image.alt || ''} fill unoptimized className="object-cover" /> : null}
         {content.href ? <span className="absolute bottom-3 left-3 bg-white px-4 py-2 text-[10px] font-semibold uppercase text-black">{content.cta_label || 'SHOP COLLECTION'}</span> : null}
       </div> : null}
-      {type === 'masonry_gallery' ? <div className="space-y-3 p-3 sm:p-4">{rows.map((row, rowIndex) => {
+      {type === 'masonry_gallery' ? <div className={isAsymmetricPortrait ? 'homepage-freeform-asymmetric homepage-freeform-asymmetric-rows' : 'space-y-3 p-3 sm:p-4'} style={isAsymmetricPortrait ? { display: 'flex', flexDirection: 'column', gap: `${freeformPreset.gap}px`, padding: `${freeformPreset.paddingY}px ${freeformPreset.paddingX}px` } : undefined}>{rows.flatMap((row, rowIndex) => {
         const rowImages = (row.images || []).filter((image) => image.src);
+        const isPortraitPairPreset = rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair';
+        const rowChunks = isAsymmetricPortrait
+          ? Array.from({ length: Math.ceil(rowImages.length / 2) }, (_, index) => rowImages.slice(index * 2, index * 2 + 2))
+          : [rowImages];
+        return rowChunks.map((chunk, chunkIndex) => {
+        const visibleImages = chunk;
         const getColumns = (layout, fallback) => rowImages.map((image, index) => `${Number(image.layout?.[layout]?.width || (rowImages.length === 2 ? (index === 0 ? fallback : 100 - fallback) : 100 / rowImages.length))}fr`).join(' ');
-        return <div key={row.id || rowIndex} className="homepage-freeform-row grid items-end gap-3" style={{ gridTemplateColumns: device === 'mobile' ? 'minmax(0, 1fr)' : device === 'tablet' ? getColumns('tablet', 40) : getColumns('desktop', 39) }}>{rowImages.map((image, index) => {
+        const template = isAsymmetricPortrait
+          ? device === 'mobile'
+            ? 'minmax(0, 100%)'
+            : !isAsymmetricPortraitLayoutValid(section.settings, device)
+              ? 'minmax(0, 100%)'
+            : visibleImages.length === 2
+              ? `minmax(0, ${freeformPreset.primaryWidth}%) minmax(0, ${freeformPreset.secondaryWidth}%)`
+              : `minmax(0, ${freeformPreset.primaryWidth}%)`
+          : device === 'mobile' ? 'minmax(0, 1fr)' : device === 'tablet' ? getColumns('tablet', 40) : getColumns('desktop', 39);
+        return <div key={`${row.id || rowIndex}-${chunkIndex}`} className={`homepage-freeform-row grid items-end ${isAsymmetricPortrait ? 'homepage-freeform-row-asymmetric' : ''} ${isPortraitPairPreset ? 'homepage-freeform-row-portrait-pair' : ''}`} style={{ gap: isPortraitPairPreset ? (device === 'mobile' ? '16px' : device === 'tablet' ? '24px' : '32px') : isAsymmetricPortrait ? `${freeformPreset.gap}px` : undefined, gridTemplateColumns: isPortraitPairPreset ? device === 'mobile' ? 'minmax(0, 1fr)' : 'minmax(0, 52%) minmax(0, 36%)' : template, justifyContent: isPortraitPairPreset || isAsymmetricPortrait ? 'center' : undefined, alignItems: isPortraitPairPreset && device === 'mobile' ? 'start' : undefined }}>{visibleImages.map((image, index) => {
           const desktopRatio = String(image.layout?.desktop?.aspectRatio || (index === 0 ? '3:5' : '3:2')).replace(':', ' / ');
           const tabletRatio = String(image.layout?.tablet?.aspectRatio || (index === 0 ? '3:5' : '3:2')).replace(':', ' / ');
           const mobileRatio = String(image.layout?.mobile?.aspectRatio || '4:5').replace(':', ' / ');
-          const aspectRatio = device === 'mobile' ? mobileRatio : device === 'tablet' ? tabletRatio : desktopRatio;
-          return <div key={image.id || `${image.src}-${index}`} className="homepage-freeform-image relative overflow-hidden bg-neutral-100" style={{ aspectRatio }}>{image.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className="object-cover" /> : null}</div>;
+          const aspectRatio = isAsymmetricPortrait
+            ? String(index === 0 ? freeformPreset.primaryAspectRatio : freeformPreset.secondaryAspectRatio).replace(':', ' / ')
+            : device === 'mobile' ? mobileRatio : device === 'tablet' ? tabletRatio : desktopRatio;
+          const validCta = (isAsymmetricPortrait ? image.cta?.enabled !== false : image.cta?.enabled === true)
+            && typeof image.cta?.href === 'string'
+            && image.cta.href.trim();
+          return <div key={image.id || `${image.src}-${index}`} className={`homepage-freeform-image relative overflow-hidden bg-neutral-100 ${isAsymmetricPortrait ? `homepage-freeform-portrait-image ${validCta ? 'homepage-freeform-has-cta' : ''}` : ''}`} style={{ aspectRatio: isPortraitPairPreset ? '2 / 3' : aspectRatio, width: isAsymmetricPortrait && visibleImages.length === 1 ? `${freeformPreset.primaryWidth}%` : undefined, justifySelf: isAsymmetricPortrait && visibleImages.length === 1 ? 'center' : undefined }}>{image.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className={image.object_fit === 'contain' ? 'object-contain' : 'object-cover'} style={{ objectPosition: image.focal_point || 'center', backgroundColor: image.object_fit === 'contain' ? '#fff' : undefined }} /> : null}{validCta ? <span className={isAsymmetricPortrait ? 'homepage-freeform-portrait-cta' : 'absolute bottom-3 left-3'}>{image.cta.label || 'KHÁM PHÁ NGAY ↗'}</span> : null}</div>;
         })}</div>;
+        });
       })}</div> : null}
     </div>
   );
@@ -244,6 +272,7 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
   const draggingCollectionRef = useRef(null);
   const definition = TYPES[type];
   const editorialLayout = normalizeEditorialLayout(section.settings.layout);
+  const isAsymmetricPortrait = type === 'masonry_gallery' && isAsymmetricPortraitPreset(section);
   const editorialLayoutImageCount = EDITORIAL_GALLERY_LAYOUTS.find((layout) => layout.id === editorialLayout)?.imageCount || 6;
   const galleryEditorImages = type === 'masonry_gallery'
     ? getEditorialGalleryImages(section.content.images || [], section.settings.layout)
@@ -261,6 +290,16 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
   useEffect(() => { onDraftChange?.(section); }, [section, onDraftChange]);
 
   const updateSettings = (key, value) => setSection((current) => ({ ...current, settings: { ...current.settings, [key]: value } }));
+  const updateAsymmetricLayout = (device, key, value) => setSection((current) => ({
+    ...current,
+    settings: {
+      ...current.settings,
+      asymmetric_layout: {
+        ...current.settings.asymmetric_layout,
+        [device]: { ...getAsymmetricPortraitLayout(current.settings, device), [key]: value },
+      },
+    },
+  }));
   const updateContent = (key, value) => setSection((current) => ({ ...current, content: { ...current.content, [key]: value } }));
 
   const selectImage = (index, field = 'images', rowIndex = null) => {
@@ -282,7 +321,11 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
       const uploaded = [];
       for (const file of files) {
         const result = await uploadBannerImageApi(file, getHomepageImageProfile(section, target));
-        uploaded.push({ src: result.url, alt: file.name.replace(/\.[^.]+$/, '') });
+        uploaded.push({
+          src: result.url,
+          source: result.cloudinary_source_url || result.url,
+          alt: file.name.replace(/\.[^.]+$/, ''),
+        });
       }
       setSection((current) => {
         if (target.field === 'image') return { ...current, content: { ...current.content, image: uploaded[0] } };
@@ -363,7 +406,10 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
     if (!image?.src) return;
     const target = { index, field, rowIndex };
     targetRef.current = target;
-    setCropEditor({ source: image.src, profile: getHomepageImageProfile(section, target) });
+    setCropEditor({
+      source: image.source || image.cloudinary_source_url || image.src,
+      profile: getHomepageImageProfile(section, target),
+    });
   };
   const reorderGalleryImages = (fromIndex, toIndex) => setSection((current) => {
     const images = [...(current.content.images || [])];
@@ -503,21 +549,29 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
             <div className="space-y-5">
               {freeformRows.map((row, rowIndex) => <div key={row.id || rowIndex} className="space-y-3 border border-neutral-200 p-3">
                 <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold">Hàng {rowIndex + 1}</h4><div className="flex gap-1">
+                  {isAsymmetricPortrait && row.images.length >= 2 ? <Button type="button" size="sm" variant="outline" onClick={() => updateFreeformRows((rows) => rows.map((item, index) => index === rowIndex ? { ...item, images: item.images.map((image, imageIndex) => imageIndex === 0 ? item.images[1] : imageIndex === 1 ? item.images[0] : image) } : item))}>Đổi vị trí ảnh</Button> : null}
                   <Button type="button" size="sm" variant="outline" disabled={rowIndex === 0} onClick={() => updateFreeformRows((rows) => { const next = [...rows]; [next[rowIndex - 1], next[rowIndex]] = [next[rowIndex], next[rowIndex - 1]]; return next; })} aria-label={`Chuyển hàng ${rowIndex + 1} lên`}>↑</Button>
                   <Button type="button" size="sm" variant="outline" disabled={rowIndex === freeformRows.length - 1} onClick={() => updateFreeformRows((rows) => { const next = [...rows]; [next[rowIndex], next[rowIndex + 1]] = [next[rowIndex + 1], next[rowIndex]]; return next; })} aria-label={`Chuyển hàng ${rowIndex + 1} xuống`}>↓</Button>
                   <Button type="button" size="sm" variant="outline" disabled={freeformRows.length === 1} onClick={() => updateFreeformRows((rows) => rows.filter((_, index) => index !== rowIndex))}>Xóa hàng</Button>
                 </div></div>
+                {rowIndex === 1 ? <label className="block space-y-1 text-xs font-medium">Preset bố cục hàng 2<select value={row.layout?.preset || 'portrait_pair'} onChange={(event) => updateFreeformRows((rows) => rows.map((item, index) => index === rowIndex ? { ...item, layout: { ...item.layout, preset: event.target.value } } : item))} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm"><option value="portrait_pair">2 ảnh dọc · 52/36 · tỉ lệ 2:3</option><option value="portrait_landscape">Portrait + Landscape · tùy chỉnh</option></select></label> : null}
                 <div className="grid gap-3 sm:grid-cols-2">
                   {row.images.map((image, imageIndex) => <div key={image.id || `${row.id}-${imageIndex}`} className="min-w-0 space-y-2">
                     <ImagePicker image={image} index={imageIndex} uploading={uploading} onUpload={() => selectImage(imageIndex, 'rows', rowIndex)} onCrop={() => openCrop(image, imageIndex, 'rows', rowIndex)} onRemove={() => removeFreeformImage(rowIndex, imageIndex)} />
-                    <label className="block space-y-1 text-xs font-medium">Chiều rộng desktop<select value={image.layout?.desktop?.width || (imageIndex === 0 ? 39 : 61)} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, desktop: { ...image.layout?.desktop, width: Number(event.target.value) } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{[[25, '25%'], [33, '33%'], [39, '39%'], [50, '50%'], [61, '61%'], [67, '67%'], [75, '75%'], [100, '100%']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                    {!isAsymmetricPortrait && !(rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair') ? <><label className="block space-y-1 text-xs font-medium">Chiều rộng desktop<select value={image.layout?.desktop?.width || (imageIndex === 0 ? 39 : 61)} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, desktop: { ...image.layout?.desktop, width: Number(event.target.value) } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{[[25, '25%'], [33, '33%'], [39, '39%'], [50, '50%'], [61, '61%'], [67, '67%'], [75, '75%'], [100, '100%']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block space-y-1 text-xs font-medium">Tỉ lệ desktop<select value={image.layout?.desktop?.aspectRatio || (imageIndex === 0 ? '3:5' : '3:2')} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, desktop: { ...image.layout?.desktop, aspectRatio: event.target.value } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{['3:5', '3:2', '4:5', '16:9'].map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
                       <label className="block space-y-1 text-xs font-medium">Tỉ lệ mobile<select value={image.layout?.mobile?.aspectRatio || '4:5'} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, mobile: { ...image.layout?.mobile, width: 100, aspectRatio: event.target.value } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{['4:5', '3:2', '16:9'].map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
-                    </div>
+                    </div></> : rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair' ? <p className="text-xs text-neutral-500">Preset đặt ảnh này rộng {imageIndex === 0 ? '52%' : '36%'} với tỉ lệ 2:3; đổi preset để chỉnh thủ công.</p> : <p className="text-xs text-neutral-500">Tỉ lệ ảnh và chiều rộng được chỉnh trong Layout → Kích thước theo thiết bị.</p>}
                     <Field label="Alt ảnh" value={image.alt} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'alt', value)} maxLength={300} />
-                    <Field label="CTA trên ảnh (tùy chọn)" value={image.cta?.label} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'cta', { ...image.cta, enabled: true, label: value })} maxLength={100} />
-                    <Field label="Đường dẫn CTA" value={image.cta?.href} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'cta', { ...image.cta, enabled: true, href: value })} placeholder="/collections/signature" />
+                    {isAsymmetricPortrait ? <div className="grid grid-cols-2 gap-2">
+                      <label className="block space-y-1 text-xs font-medium">Cách hiển thị<select value={image.object_fit || 'cover'} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'object_fit', event.target.value)} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm"><option value="cover">Crop vừa khung</option><option value="contain">Hiện toàn ảnh</option></select></label>
+                      <label className="block space-y-1 text-xs font-medium">Điểm căn ảnh<select value={image.focal_point || 'center'} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'focal_point', event.target.value)} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm"><option value="center">Giữa</option><option value="center top">Trên giữa</option><option value="center bottom">Dưới giữa</option><option value="left center">Giữa trái</option><option value="right center">Giữa phải</option></select></label>
+                    </div> : null}
+                    {isAsymmetricPortrait ? <label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={image.cta?.enabled === true || (image.cta?.enabled !== false && Boolean(image.cta?.href))} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'cta', { ...image.cta, enabled: event.target.checked })} className="size-4 accent-black" />Hiển thị CTA trên ảnh</label> : null}
+                    <Field label="CTA trên ảnh (tùy chọn)" value={image.cta?.label} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'cta', { ...image.cta, enabled: isAsymmetricPortrait ? image.cta?.enabled === true : true, label: value })} maxLength={100} />
+                    <Field label="Đường dẫn CTA" value={image.cta?.href} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'cta', { ...image.cta, enabled: isAsymmetricPortrait ? image.cta?.enabled === true : true, href: value })} placeholder="/collections/signature" />
+                    {isAsymmetricPortrait && image.cta?.enabled && !String(image.cta.href || '').trim() ? <p role="alert" className="text-xs text-amber-700">CTA chưa có đường dẫn nên sẽ không hiển thị trên trang chủ.</p> : null}
                   </div>)}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -547,15 +601,63 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
           </div> : null}
           {activeSettingsTab === 'layout' && type === 'product_grid' ? <label className="block max-w-sm space-y-1.5 text-sm font-medium">Cột sản phẩm desktop<select value={section.settings.desktop_columns || 4} onChange={(event) => updateSettings('desktop_columns', Number(event.target.value))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[2, 3, 4].map((n) => <option key={n} value={n}>{n} cột</option>)}</select></label> : null}
           {activeSettingsTab === 'layout' && type === 'image_text' ? <label className="block max-w-sm space-y-1.5 text-sm font-medium">Vị trí ảnh<select value={section.settings.image_position || 'left'} onChange={(event) => updateSettings('image_position', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[['left', 'Trái'], ['right', 'Phải'], ['top', 'Trên'], ['bottom', 'Dưới']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : null}
-{activeSettingsTab === 'layout' && type === 'masonry_gallery' ? <div className="space-y-4"><p className="text-sm font-medium">Layout type</p><div className="grid gap-3 sm:grid-cols-2">{EDITORIAL_GALLERY_LAYOUTS.map((layout) => {
-            const selected = normalizeEditorialLayout(section.settings.layout) === layout.id;
-            const columns = layout.id === 'freeform' ? 'grid-cols-2' : layout.id === 'editorial_bento' ? 'grid-cols-4' : 'grid-cols-3';
-            return <button key={layout.id} type="button" aria-pressed={selected} onClick={() => updateSettings('layout', layout.id)} className={`rounded-lg border p-3 text-left transition hover:border-neutral-500 ${selected ? 'border-neutral-950 bg-neutral-50 ring-1 ring-neutral-950' : 'border-neutral-200 bg-white'}`}>
-              <span className={`mb-2 grid h-28 ${columns} grid-rows-2 gap-1 overflow-hidden bg-neutral-950 p-1`}>{Array.from({ length: layout.imageCount }, (_, index) => <span key={index} className={`${index % 2 ? 'bg-neutral-400' : 'bg-neutral-500'} ${layout.id === 'freeform' && index === 0 ? 'row-span-2' : getEditorialPreviewTileClass(layout.id, index)}`} />)}</span>
-              <span className="block text-sm font-semibold">{layout.label}</span>
-              <span className="mt-1 block text-xs text-neutral-500">{layout.imageCount} ảnh · giữ nguyên ảnh hiện có</span>
-            </button>;
-          })}</div></div> : null}
+{activeSettingsTab === 'layout' && type === 'masonry_gallery' ? <div className="space-y-5">
+            <div className="space-y-4"><p className="text-sm font-medium">Layout type</p><div className="grid gap-3 sm:grid-cols-2">{EDITORIAL_GALLERY_LAYOUTS.map((layout) => {
+              const selected = normalizeEditorialLayout(section.settings.layout) === layout.id;
+              const columns = layout.id === 'freeform' ? 'grid-cols-2' : layout.id === 'editorial_bento' ? 'grid-cols-4' : 'grid-cols-3';
+              return <button key={layout.id} type="button" aria-pressed={selected} onClick={() => updateSettings('layout', layout.id)} className={`rounded-lg border p-3 text-left transition hover:border-neutral-500 ${selected ? 'border-neutral-950 bg-neutral-50 ring-1 ring-neutral-950' : 'border-neutral-200 bg-white'}`}>
+                <span className={`mb-2 grid h-28 ${columns} grid-rows-2 gap-1 overflow-hidden bg-neutral-950 p-1`}>{Array.from({ length: layout.imageCount }, (_, index) => <span key={index} className={`${index % 2 ? 'bg-neutral-400' : 'bg-neutral-500'} ${layout.id === 'freeform' && index === 0 ? 'row-span-2' : getEditorialPreviewTileClass(layout.id, index)}`} />)}</span>
+                <span className="block text-sm font-semibold">{layout.label}</span>
+                <span className="mt-1 block text-xs text-neutral-500">{layout.imageCount} ảnh · giữ nguyên ảnh hiện có</span>
+              </button>;
+            })}</div></div>
+            {editorialLayout === 'freeform' ? <>
+              <div className="space-y-3 border-t border-neutral-200 pt-4">
+                <p className="text-sm font-medium">Preset Free-form</p>
+                <div className="grid gap-3">
+                  {[
+                    { id: FREEFORM_GALLERY_PRESETS.portraitLandscape, title: 'Portrait + Landscape', detail: 'Layout hiện tại · giữ nguyên ảnh ngang/dọc' },
+                  ].map((preset) => {
+                    const savedPreset = section.settings.freeform_preset;
+                    const activePreset = Object.values(FREEFORM_GALLERY_PRESETS).includes(savedPreset)
+                      ? savedPreset
+                      : FREEFORM_GALLERY_PRESETS.portraitLandscape;
+                    const selected = activePreset === preset.id;
+                    return <button key={preset.id} type="button" aria-pressed={selected} onClick={() => updateSettings('freeform_preset', preset.id)} className={`rounded-lg border p-3 text-left transition hover:border-neutral-500 ${selected ? 'border-neutral-950 bg-neutral-50 ring-1 ring-neutral-950' : 'border-neutral-200 bg-white'}`}>
+                      <span className="mb-2 grid h-20 grid-cols-[52fr_36fr] items-end justify-center gap-2 bg-neutral-100 p-2">
+                        <span className="block aspect-[2/3] bg-neutral-700" />
+                        <span className="block aspect-[3/2] bg-neutral-400" />
+                      </span>
+                      <span className="block text-sm font-semibold">{preset.title}</span>
+                      <span className="mt-1 block text-xs text-neutral-500">{preset.detail}</span>
+                    </button>;
+                  })}
+                </div>
+              </div>
+              {isAsymmetricPortrait ? <div className="space-y-3 border-t border-neutral-200 pt-4">
+                <p className="text-sm font-medium">Kích thước theo thiết bị</p>
+                <p className="text-xs leading-5 text-neutral-500">Mặc định giữ lề ngang 16px theo thiết kế hiện tại. Có thể chỉnh từng breakpoint; preset cũ không bị ảnh hưởng.</p>
+                {['desktop', 'tablet', 'mobile'].map((device) => {
+                  const layout = getAsymmetricPortraitLayout(section.settings, device);
+                  const label = { desktop: 'Desktop · 1024px trở lên', tablet: 'Tablet · 768–1023px', mobile: 'Mobile · dưới 768px' }[device];
+                  const selectClass = 'h-9 w-full border border-neutral-200 bg-white px-2 text-sm';
+                  return <div key={device} className="space-y-3 rounded-md border border-neutral-200 p-3">
+                    <h4 className="text-sm font-semibold">{label}</h4>
+                    {!isAsymmetricPortraitLayoutValid(section.settings, device) ? <p role="alert" className="text-xs text-red-700">Tổng chiều rộng ảnh và khoảng cách vượt quá khung ở breakpoint này. Preview sẽ xếp ảnh thành một cột.</p> : null}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Ảnh chính · rộng (%)" type="number" min="1" max="100" value={layout.primaryWidth} onChange={(value) => updateAsymmetricLayout(device, 'primaryWidth', Math.min(100, Math.max(1, Number(value) || 1)))} />
+                      <Field label="Ảnh phụ · rộng (%)" type="number" min="1" max="100" value={layout.secondaryWidth} onChange={(value) => updateAsymmetricLayout(device, 'secondaryWidth', Math.min(100, Math.max(1, Number(value) || 1)))} />
+                      <label className="space-y-1 text-xs font-medium">Tỉ lệ ảnh chính<select value={layout.primaryAspectRatio} onChange={(event) => updateAsymmetricLayout(device, 'primaryAspectRatio', event.target.value)} className={selectClass}>{['2:3', '3:4', '4:5', '3:5'].map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
+                      <label className="space-y-1 text-xs font-medium">Tỉ lệ ảnh phụ<select value={layout.secondaryAspectRatio} onChange={(event) => updateAsymmetricLayout(device, 'secondaryAspectRatio', event.target.value)} className={selectClass}>{['2:3', '3:4', '4:5', '3:5'].map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
+                      <Field label="Khoảng cách ảnh (px)" type="number" min="0" value={layout.gap} onChange={(value) => updateAsymmetricLayout(device, 'gap', Math.max(0, Number(value) || 0))} />
+                      <Field label="Lề ngang (px)" type="number" min="0" value={layout.paddingX} onChange={(value) => updateAsymmetricLayout(device, 'paddingX', Math.max(0, Number(value) || 0))} />
+                      <Field label="Lề trên / dưới (px)" type="number" min="0" value={layout.paddingY} onChange={(value) => updateAsymmetricLayout(device, 'paddingY', Math.max(0, Number(value) || 0))} />
+                    </div>
+                  </div>;
+                })}
+              </div> : null}
+            </> : null}
+          </div> : null}
           {activeSettingsTab === 'style' ? <div className="space-y-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={section.settings.show_heading !== false} onChange={(event) => updateSettings('show_heading', event.target.checked)} className="size-4 accent-black" />Hiển thị tiêu đề section</label></div> : null}
           {activeSettingsTab === 'advanced' ? <div className="space-y-4"><Field label="Tên section trong Admin" value={section.name} onChange={(value) => setSection((current) => ({ ...current, name: value }))} maxLength={200} /><Field label="Vị trí trong Homepage" type="number" min="0" value={section.position} onChange={(value) => setSection((current) => ({ ...current, position: Number(value) }))} /><p className="text-xs leading-5 text-neutral-500">Thứ tự cũng có thể thay đổi bằng nút lên/xuống ở danh sách Sections.</p>
             {type === 'editorial_grid' ? (section.content.items || []).map((item, index) => <div key={index} className="grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2"><Field label={`Ảnh ${index + 1} · Alt`} value={item.alt} onChange={(value) => updateCard(index, 'alt', value)} maxLength={300} /><Field label="Đường dẫn" value={item.href} onChange={(value) => updateCard(index, 'href', value)} placeholder="/collections/babytee" /></div>) : null}

@@ -45,13 +45,14 @@ function SectionCard({ section, active, onSelect, device, collections = [] }) {
           const rowImages = (row.images || []).filter((image) => image?.src);
           if (!rowImages.length) return null;
           const layout = mobile ? 'mobile' : tablet ? 'tablet' : 'desktop';
-          return <div key={row.id || rowIndex} className="homepage-freeform-row grid min-w-0 items-end gap-1.5 sm:gap-2" style={{ gridTemplateColumns: mobile ? 'minmax(0,1fr)' : rowImages.map((image, index) => `${Number(image.layout?.[layout]?.width || (rowImages.length === 2 ? (index === 0 ? (tablet ? 40 : 39) : (tablet ? 60 : 61)) : 100))}fr`).join(' ') }}>
+          const isPortraitPairPreset = rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair';
+          return <div key={row.id || rowIndex} className={`homepage-freeform-row grid min-w-0 items-end gap-1.5 sm:gap-2 ${isPortraitPairPreset ? 'homepage-freeform-row-portrait-pair' : ''}`} style={{ gridTemplateColumns: isPortraitPairPreset ? mobile ? 'minmax(0,1fr)' : 'minmax(0,52%) minmax(0,36%)' : mobile ? 'minmax(0,1fr)' : rowImages.map((image, index) => `${Number(image.layout?.[layout]?.width || (rowImages.length === 2 ? (index === 0 ? (tablet ? 40 : 39) : (tablet ? 60 : 61)) : 100))}fr`).join(' '), gap: isPortraitPairPreset ? mobile ? '16px' : tablet ? '24px' : '32px' : undefined, justifyContent: isPortraitPairPreset ? 'center' : undefined, alignItems: isPortraitPairPreset && mobile ? 'start' : undefined }}>
             {rowImages.map((image, index) => {
               const desktopRatio = String(image.layout?.desktop?.aspectRatio || (rowImages.length === 2 ? (index === 0 ? '3:5' : '3:2') : '4:5')).replace(':', ' / ');
               const tabletRatio = String(image.layout?.tablet?.aspectRatio || (rowImages.length === 2 ? (index === 0 ? '3:5' : '3:2') : '4:5')).replace(':', ' / ');
               const mobileRatio = String(image.layout?.mobile?.aspectRatio || '4:5').replace(':', ' / ');
               const aspectRatio = mobile ? mobileRatio : tablet ? tabletRatio : desktopRatio;
-              return <div key={image.id || `${image.src}-${index}`} className="homepage-freeform-image relative min-w-0 overflow-hidden bg-neutral-200" style={{ aspectRatio }}>
+              return <div key={image.id || `${image.src}-${index}`} className="homepage-freeform-image relative min-w-0 overflow-hidden bg-neutral-200" style={{ aspectRatio: isPortraitPairPreset ? '2 / 3' : aspectRatio }}>
                 <Picture src={image.src} alt={image.alt} className="absolute inset-0" />
                 {image.cta?.enabled && image.cta.href ? <span className="absolute bottom-1.5 left-1.5 bg-white px-2 py-1 text-[6px] font-semibold uppercase text-black sm:bottom-2 sm:left-2 sm:px-3 sm:py-2 sm:text-[8px]">{image.cta.label || 'KHÁM PHÁ NGAY'}</span> : null}
               </div>;

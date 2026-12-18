@@ -22,6 +22,11 @@ import {
 } from '../../products/utils/product.utils';
 import { preloadProductGalleryImage } from '../../products/utils/product-image-preloader';
 import { normalizeHeroOverlayOpacity } from '@/shared/utils/homepageHero';
+import {
+  getAsymmetricPortraitLayout,
+  isAsymmetricPortraitLayoutValid,
+  isAsymmetricPortraitPreset,
+} from '@/shared/utils/homepageEditorialLayouts';
 
 const HERO_IMAGE_WIDTHS = [640, 750, 828, 1080, 1280, 1440, 1920];
 const DEFAULT_HERO_CTA_HREF = '/products?sort=newest';
@@ -63,6 +68,10 @@ export default function LandingPage() {
   const imageTextSection = imageTextEntry?.is_active === false ? null : imageTextEntry;
   const masonryEntry = homepageSections.find((section) => section.type === 'masonry_gallery');
   const masonrySection = masonryEntry?.is_active === false ? null : masonryEntry;
+  const isAsymmetricPortrait = isAsymmetricPortraitPreset(masonrySection);
+  const asymmetricDesktop = isAsymmetricPortrait ? getAsymmetricPortraitLayout(masonrySection.settings, 'desktop') : null;
+  const asymmetricTablet = isAsymmetricPortrait ? getAsymmetricPortraitLayout(masonrySection.settings, 'tablet') : null;
+  const asymmetricMobile = isAsymmetricPortrait ? getAsymmetricPortraitLayout(masonrySection.settings, 'mobile') : null;
   const campaignImage = imageTextSection?.content?.image?.src ? imageTextSection.content.image : null;
   const configuredGalleryRows = Array.isArray(masonrySection?.content?.rows)
     ? masonrySection.content.rows
@@ -73,6 +82,13 @@ export default function LandingPage() {
       const images = (masonrySection?.content?.images || []).filter((image) => image?.src && image.src !== campaignImage?.src).slice(0, 2);
       return images.length ? [{ id: 'editorial-default-row', images }] : [];
     })();
+  const renderedFreeformRows = isAsymmetricPortrait
+    ? freeformGalleryRows.flatMap((row) => Array.from({ length: Math.ceil(row.images.length / 2) }, (_, index) => ({
+      ...row,
+      id: `${row.id || 'editorial-row'}-${index}`,
+      images: row.images.slice(index * 2, index * 2 + 2),
+    })))
+    : freeformGalleryRows;
   const heroContent = homepageHero?.content || {};
   const heroSettings = homepageHero ? {
     title: heroContent.heading,
@@ -430,29 +446,75 @@ export default function LandingPage() {
         >{imageTextSection.content.cta_label || 'SHOP COLLECTION'}</Link> : null}
       </section> : null}
 
-      {freeformGalleryRows.length ? (
-        <section style={{ order: sectionOrder(masonryEntry, 3) }} className="w-full bg-white px-4 pt-8 pb-6 text-black md:px-4 md:pt-12 md:pb-8 lg:pt-16 lg:pb-12">
-          <div className="mx-auto flex w-full max-w-none flex-col gap-6 lg:gap-8">
-            {freeformGalleryRows.map((row, rowIndex) => {
+      {renderedFreeformRows.length ? (
+        <section
+          style={{
+            order: sectionOrder(masonryEntry, 3),
+            ...(isAsymmetricPortrait ? {
+              '--freeform-mobile-padding-x': `${asymmetricMobile.paddingX}px`,
+              '--freeform-mobile-padding-y': `${asymmetricMobile.paddingY}px`,
+              '--freeform-mobile-row-gap': `${asymmetricMobile.gap}px`,
+              '--freeform-tablet-padding-x': `${asymmetricTablet.paddingX}px`,
+              '--freeform-tablet-padding-y': `${asymmetricTablet.paddingY}px`,
+              '--freeform-tablet-row-gap': `${asymmetricTablet.gap}px`,
+              '--freeform-desktop-padding-x': `${asymmetricDesktop.paddingX}px`,
+              '--freeform-desktop-padding-y': `${asymmetricDesktop.paddingY}px`,
+              '--freeform-desktop-row-gap': `${asymmetricDesktop.gap}px`,
+            } : {}),
+          }}
+          className={`w-full bg-white text-black ${isAsymmetricPortrait ? 'homepage-freeform-asymmetric' : 'px-4 pt-8 pb-6 md:px-4 md:pt-12 md:pb-8 lg:pt-16 lg:pb-12'}`}
+        >
+          <div className={isAsymmetricPortrait ? 'homepage-freeform-asymmetric-rows' : 'mx-auto flex w-full max-w-none flex-col gap-6 lg:gap-8'}>
+            {renderedFreeformRows.map((row, rowIndex) => {
               const fullBleed = row.images.length === 1;
+              const isPortraitPairPreset = rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair';
+              const rowPreset = isAsymmetricPortrait
+                ? getAsymmetricPortraitLayout(masonrySection.settings, 'desktop')
+                : null;
+              const rowTabletPreset = isAsymmetricPortrait
+                ? getAsymmetricPortraitLayout(masonrySection.settings, 'tablet')
+                : null;
+              const rowMobilePreset = isAsymmetricPortrait
+                ? getAsymmetricPortraitLayout(masonrySection.settings, 'mobile')
+                : null;
               return <div
                 key={row.id || `editorial-row-${rowIndex}`}
-                className={`homepage-freeform-row grid min-w-0 items-end gap-3 md:gap-4 lg:gap-6 ${fullBleed ? 'homepage-freeform-row-full-bleed relative left-1/2 w-screen max-w-none shrink-0 -translate-x-1/2' : ''}`}
+                className={`homepage-freeform-row grid min-w-0 items-end gap-3 md:gap-4 lg:gap-6 ${isAsymmetricPortrait ? `homepage-freeform-row-asymmetric ${!isAsymmetricPortraitLayoutValid(masonrySection.settings, 'desktop') ? 'homepage-freeform-row-invalid-desktop' : ''} ${!isAsymmetricPortraitLayoutValid(masonrySection.settings, 'tablet') ? 'homepage-freeform-row-invalid-tablet' : ''}` : ''} ${isPortraitPairPreset ? 'homepage-freeform-row-portrait-pair' : ''} ${fullBleed && !isAsymmetricPortrait ? 'homepage-freeform-row-full-bleed relative left-1/2 w-screen max-w-none shrink-0 -translate-x-1/2' : ''}`}
                 style={{
                   gridTemplateColumns: fullBleed ? 'minmax(0, 1fr)' : undefined,
+                  ...(isAsymmetricPortrait ? {
+                    '--freeform-desktop-primary-width': `${rowPreset.primaryWidth}%`,
+                    '--freeform-desktop-secondary-width': `${rowPreset.secondaryWidth}%`,
+                    '--freeform-tablet-primary-width': `${rowTabletPreset.primaryWidth}%`,
+                    '--freeform-tablet-secondary-width': `${rowTabletPreset.secondaryWidth}%`,
+                    '--freeform-mobile-primary-width': `${rowMobilePreset.primaryWidth}%`,
+                    '--freeform-mobile-secondary-width': `${rowMobilePreset.secondaryWidth}%`,
+                    '--freeform-mobile-gap': `${rowMobilePreset.gap}px`,
+                    '--freeform-tablet-gap': `${rowTabletPreset.gap}px`,
+                    '--freeform-desktop-gap': `${rowPreset.gap}px`,
+                  } : {}),
                   '--desktop-template-columns': row.images.map((image, imageIndex) => `${Number(image.layout?.desktop?.width || (imageIndex === 0 && row.images.length === 2 ? 39 : 61))}fr`).join(' '),
                   '--tablet-template-columns': row.images.map((image, imageIndex) => `${Number(image.layout?.tablet?.width || (imageIndex === 0 && row.images.length === 2 ? 40 : image.layout?.desktop?.width || 60))}fr`).join(' '),
                 }}
               >
                 {row.images.map((image, imageIndex) => {
-                  const desktopRatio = String(image.layout?.desktop?.aspectRatio || (row.images.length === 2 ? (imageIndex === 0 ? '3:5' : '3:2') : '4:5')).replace(':', ' / ');
-                  const tabletRatio = String(image.layout?.tablet?.aspectRatio || (row.images.length === 2 ? (imageIndex === 0 ? '3:5' : '3:2') : desktopRatio.replace(' / ', ':'))).replace(':', ' / ');
-                  const mobileRatio = String(image.layout?.mobile?.aspectRatio || '4:5').replace(':', ' / ');
-                  const imageContent = <span className="homepage-freeform-image relative block w-full overflow-hidden bg-neutral-100" style={{ '--desktop-aspect-ratio': desktopRatio, '--tablet-aspect-ratio': tabletRatio, '--mobile-aspect-ratio': mobileRatio }}>
-                    <img src={getSizedProductImageUrl(image.src, 1600)} alt={image.alt || 'Gritmode editorial'} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.02]" style={{ objectPosition: image.focal_point || 'center' }} />
-                    {image.cta?.enabled && image.cta.href ? <span className="absolute bottom-4 left-4 bg-white px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-black md:bottom-6 md:left-6 lg:bottom-8 lg:left-8">{image.cta.label || 'KHÁM PHÁ NGAY'}</span> : null}
+                  const desktopRatio = String(isAsymmetricPortrait
+                    ? (imageIndex === 0 ? rowPreset.primaryAspectRatio : rowPreset.secondaryAspectRatio)
+                    : (image.layout?.desktop?.aspectRatio || (row.images.length === 2 ? (imageIndex === 0 ? '3:5' : '3:2') : '4:5'))).replace(':', ' / ');
+                  const tabletRatio = String(isAsymmetricPortrait
+                    ? (imageIndex === 0 ? rowTabletPreset.primaryAspectRatio : rowTabletPreset.secondaryAspectRatio)
+                    : (image.layout?.tablet?.aspectRatio || (row.images.length === 2 ? (imageIndex === 0 ? '3:5' : '3:2') : desktopRatio.replace(' / ', ':')))).replace(':', ' / ');
+                  const mobileRatio = String(isAsymmetricPortrait
+                    ? (imageIndex === 0 ? rowMobilePreset.primaryAspectRatio : rowMobilePreset.secondaryAspectRatio)
+                    : (image.layout?.mobile?.aspectRatio || '4:5')).replace(':', ' / ');
+                  const validCta = (isAsymmetricPortrait ? image.cta?.enabled !== false : image.cta?.enabled === true)
+                    && typeof image.cta?.href === 'string'
+                    && image.cta.href.trim();
+                  const imageContent = <span className={`homepage-freeform-image relative block w-full overflow-hidden bg-neutral-100 ${isAsymmetricPortrait ? `homepage-freeform-portrait-image ${validCta ? 'homepage-freeform-has-cta' : ''}` : ''}`} style={{ '--desktop-aspect-ratio': desktopRatio, '--tablet-aspect-ratio': tabletRatio, '--mobile-aspect-ratio': mobileRatio }}>
+                    <img src={getSizedProductImageUrl(image.src, 1600)} alt={image.alt || 'Gritmode editorial'} loading="lazy" decoding="async" className={`absolute inset-0 size-full transition-transform duration-700 group-hover:scale-[1.02] ${image.object_fit === 'contain' ? 'object-contain' : 'object-cover'}`} style={{ objectPosition: image.focal_point || 'center', backgroundColor: image.object_fit === 'contain' ? '#fff' : undefined }} />
+                    {validCta ? <span className={isAsymmetricPortrait ? 'homepage-freeform-portrait-cta' : 'absolute bottom-4 left-4 bg-white px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-black md:bottom-6 md:left-6 lg:bottom-8 lg:left-8'}>{image.cta.label || (isAsymmetricPortrait ? 'KHÁM PHÁ NGAY ↗' : 'KHÁM PHÁ NGAY')}</span> : null}
                   </span>;
-                  return image.cta?.enabled && image.cta.href
+                  return validCta
                     ? <Link key={image.id || `${image.src}-${imageIndex}`} href={image.cta.href} aria-label={image.cta.label || 'Khám phá bộ sưu tập'} className="group block min-w-0 overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">{imageContent}</Link>
                     : <div key={image.id || `${image.src}-${imageIndex}`} className="group block min-w-0 overflow-hidden">{imageContent}</div>;
                 })}

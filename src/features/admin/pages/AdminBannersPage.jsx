@@ -139,7 +139,12 @@ const getLegacyContent = (heroData) => ({
   images: (heroData?.slides || [])
     .filter((slide) => slide.is_active !== false)
     .slice(0, 4)
-    .map((slide) => ({ src: slide.image_url, alt: slide.title || 'Gritmode campaign' })),
+    .map((slide) => ({
+      src: slide.image_url,
+      source: slide.cloudinary_source_url || slide.image_url,
+      banner_id: slide.banner_id,
+      alt: slide.title || 'Gritmode campaign',
+    })),
 });
 
 export default function AdminBannersPage() {
@@ -307,11 +312,19 @@ export default function AdminBannersPage() {
         marquee_text: content.marquee_text ?? legacy.marquee_text,
         cta_label: content.cta_label || 'KHÁM PHÁ NGAY',
         href: content.href || '',
-        images: (content.images || []).slice(0, 4).map((image) => ({
-          src: image.src || image.image_url,
-          alt: image.alt || 'Gritmode campaign',
-          ...(typeof image.href === 'string' && image.href.trim() ? { href: image.href.trim() } : {}),
-        })),
+        images: (content.images || []).slice(0, 4).map((image) => {
+          const src = image.src || image.image_url;
+          const legacyImage = legacy.images.find((candidate) => (
+            (image.banner_id && candidate.banner_id === image.banner_id) || candidate.src === src
+          ));
+          return {
+            ...image,
+            src,
+            source: image.source || image.cloudinary_source_url || legacyImage?.source || src,
+            alt: image.alt || 'Gritmode campaign',
+            ...(typeof image.href === 'string' && image.href.trim() ? { href: image.href.trim() } : {}),
+          };
+        }),
       });
       initialized.current = true;
     }
@@ -430,6 +443,7 @@ export default function AdminBannersPage() {
         });
         newImages.push({
           src: uploaded.url,
+          source: uploaded.cloudinary_source_url || uploaded.url,
           alt: file.name.replace(/\.[^.]+$/, ''),
           banner_id: attached.banner_id,
         });
@@ -670,7 +684,7 @@ export default function AdminBannersPage() {
                         {image?.src ? <>
                           <Button type="button" variant="secondary" size="icon" className="absolute left-2 top-1/2 size-7 -translate-y-1/2 touch-none bg-white/95 text-black shadow-sm hover:bg-white" aria-label={`Kéo đổi vị trí ảnh Hero ${index + 1}`} title="Cầm kéo để đổi vị trí" disabled={uploading} onPointerDown={(event) => beginHeroDrag(event, index)} onPointerUp={finishHeroDrag} onPointerCancel={cancelHeroDrag} style={{ touchAction: 'none' }}><GripVertical className="size-4" /></Button>
                           <div className="absolute bottom-2 right-2 flex gap-1">
-                            <Button type="button" variant="secondary" size="icon" className="size-7 bg-white/95 text-black shadow-sm hover:bg-white" aria-label={`Crop ảnh Hero ${index + 1}`} title="Crop ảnh" disabled={uploading || draggingHeroIndex !== null} onClick={() => setHeroCropEditor({ source: image.src, index })}><Crop className="size-4" /></Button>
+                            <Button type="button" variant="secondary" size="icon" className="size-7 bg-white/95 text-black shadow-sm hover:bg-white" aria-label={`Crop ảnh Hero ${index + 1}`} title="Crop ảnh" disabled={uploading || draggingHeroIndex !== null} onClick={() => setHeroCropEditor({ source: image.source || image.src, index })}><Crop className="size-4" /></Button>
                             <Button type="button" variant="destructive" size="icon" className="size-7 shadow-sm" aria-label={`Xóa ảnh Hero ${index + 1}`} title="Xóa ảnh" disabled={uploading || draggingHeroIndex !== null} onClick={() => removeHeroImage(index)}><Trash2 className="size-4" /></Button>
                           </div>
                         </> : null}

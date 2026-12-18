@@ -115,7 +115,6 @@ export default function MotionImagesEditor({ sections = [], initialSection, isLo
       setImages((current) => current.map((image) => image.id === targetId ? {
         ...image,
         src: uploaded.url,
-        source: uploaded.cloudinary_source_url || uploaded.url,
         ...(uploaded.media_asset_id ? { media_asset_id: uploaded.media_asset_id } : {}),
       } : image));
       setCropEditor(null);
