@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Toggle } from '@/components/ui/toggle';
 import MotionImagesEditor from '../components/MotionImagesEditor';
+import AdminHomepageSectionEditor from '../components/AdminHomepageSectionEditor';
 import { useAdminHero } from '../hooks/useAdminBanners';
 import {
   useAdminHomepageSections,
@@ -16,12 +17,13 @@ import {
 import { addHeroImageApi, uploadBannerImageApi } from '../apis/adminBannerApi';
 
 const HERO_TYPE = 'hero_banner';
+const MOTION_TYPE = 'portrait_carousel';
 const ACCEPTED_IMAGES = 'image/jpeg,image/png,image/webp';
 const ACCEPTED_MEDIA = 'image/gif,video/mp4,video/webm';
 const EMPTY_SECTIONS = [];
 const HOMEPAGE_SECTION_TABS = [
   { type: HERO_TYPE, label: 'Hero Banner', description: 'Ảnh hoặc video mở đầu trang chủ.' },
-  { type: 'portrait_carousel', label: 'Portrait Carousel', description: 'Dải ảnh dọc kéo ngang.' },
+  { type: MOTION_TYPE, label: 'Portrait Carousel', description: 'Dải ảnh dọc kéo ngang.' },
   { type: 'editorial_grid', label: 'Editorial Grid', description: 'Các ảnh campaign dẫn tới collection.' },
   { type: 'image_text', label: 'Image & Text', description: 'Ảnh đi cùng nội dung giới thiệu.' },
   { type: 'masonry_gallery', label: 'Masonry Gallery', description: 'Thư viện ảnh nhiều tỷ lệ.' },
@@ -117,6 +119,7 @@ export default function AdminBannersPage() {
   const legacyQuery = useAdminHero();
   const saveMutation = useSaveHomepageSections();
   const mediaMutation = useUploadHomepageMedia();
+  const [savingOrder, setSavingOrder] = useState(false);
   const imageInputRef = useRef(null);
   const mediaInputRef = useRef(null);
   const replaceImageIndex = useRef(null);
@@ -131,8 +134,6 @@ export default function AdminBannersPage() {
 
   const sections = sectionsQuery.data || EMPTY_SECTIONS;
   const existingHero = getHero(sections);
-  const activeSectionConfig = HOMEPAGE_SECTION_TABS.find((section) => section.type === activeSectionTab);
-  const activeSectionData = sections.find((section) => section.type === activeSectionTab);
 
   useEffect(() => {
     if (initialized.current) return;
@@ -549,32 +550,26 @@ export default function AdminBannersPage() {
         </form>
       ) : null}
 
-      {activeSectionTab !== HERO_TYPE && !isLoading && !sectionsQuery.isError ? (
-        <section
+      {activeSectionTab === MOTION_TYPE && !isLoading && !sectionsQuery.isError ? (
+        <div
+          id="homepage-section-panel"
+          role="tabpanel"
+          aria-labelledby={`homepage-tab-${MOTION_TYPE}`}
+        >
+          <MotionImagesEditor sections={sections} />
+        </div>
+      ) : null}
+
+      {activeSectionTab !== HERO_TYPE && activeSectionTab !== MOTION_TYPE && !isLoading && !sectionsQuery.isError ? (
+        <div
           id="homepage-section-panel"
           role="tabpanel"
           aria-labelledby={`homepage-tab-${activeSectionTab}`}
-          className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7"
         >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Homepage Section</p>
-              <h2 className="mt-1 text-xl font-semibold">{activeSectionConfig?.label}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{activeSectionConfig?.description}</p>
-            </div>
-            <Badge variant="outline">{activeSectionData ? 'Đã có dữ liệu' : 'Chưa cấu hình'}</Badge>
-          </div>
-          <p className="mt-6 border-t pt-5 text-sm leading-6 text-muted-foreground">
-            {activeSectionData
-              ? 'Section này đã được lưu trên trang chủ. Phần chỉnh sửa trong Admin sẽ được bổ sung tiếp theo.'
-              : 'Phần chỉnh sửa này sẽ được bổ sung tiếp theo. Các section khác vẫn được giữ nguyên khi bạn lưu Hero Banner.'}
-          </p>
-        </section>
+          <AdminHomepageSectionEditor type={activeSectionTab} sections={sections} />
+        </div>
       ) : null}
 
-      {!isLoading && sectionsQuery.isSuccess ? (
-        <MotionImagesEditor sections={sections} />
-      ) : null}
     </div>
   );
 }

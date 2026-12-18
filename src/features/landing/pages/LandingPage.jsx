@@ -25,6 +25,29 @@ import {
 import { preloadProductGalleryImage } from '../../products/utils/product-image-preloader';
 
 const HERO_IMAGE_WIDTHS = [640, 750, 828, 1080, 1280, 1440, 1920];
+const PRODUCT_COLUMN_CLASSES = {
+  2: 'basis-1/2 md:basis-1/2 lg:basis-1/2',
+  3: 'basis-1/2 md:basis-1/3 lg:basis-1/3',
+  4: 'basis-1/2 md:basis-1/3 lg:basis-1/4',
+};
+const MOTION_DESKTOP_COLUMN_CLASSES = {
+  3: 'lg:basis-1/3',
+  4: 'lg:basis-1/4',
+  5: 'lg:basis-1/5',
+};
+const GALLERY_COLUMN_CLASSES = {
+  '1-2': 'grid-cols-1 sm:grid-cols-2',
+  '1-3': 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+  '1-4': 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+  '2-2': 'grid-cols-2',
+  '2-3': 'grid-cols-2 lg:grid-cols-3',
+  '2-4': 'grid-cols-2 lg:grid-cols-4',
+};
+const EDITORIAL_RATIO_CLASSES = {
+  '16:9': 'aspect-[4/5] lg:aspect-video',
+  '4:5': 'aspect-[4/5]',
+  '2:3': 'aspect-[2/3]',
+};
 
 export default function LandingPage() {
   const router = useRouter();
@@ -55,6 +78,12 @@ export default function LandingPage() {
   const portraitSection = portraitSectionEntry?.is_active === false ? null : portraitSectionEntry;
   const editorialSectionEntry = homepageSections.find((section) => section.type === 'editorial_grid');
   const editorialSection = editorialSectionEntry?.is_active === false ? null : editorialSectionEntry;
+  const productGridEntry = homepageSections.find((section) => section.type === 'product_grid');
+  const productGrid = productGridEntry?.is_active === false ? null : productGridEntry;
+  const imageTextEntry = homepageSections.find((section) => section.type === 'image_text');
+  const imageTextSection = imageTextEntry?.is_active === false ? null : imageTextEntry;
+  const masonryEntry = homepageSections.find((section) => section.type === 'masonry_gallery');
+  const masonrySection = masonryEntry?.is_active === false ? null : masonryEntry;
   const heroContent = homepageHero?.content || {};
   const heroSettings = homepageHero ? {
     title: heroContent.heading,
@@ -68,9 +97,12 @@ export default function LandingPage() {
     ? Math.min(4, Math.max(1, Number(homepageHero.settings?.image_count) || heroContent.images?.length || 1))
     : undefined;
 
+  const productSettings = productGrid?.settings || {};
   const { products, isLoadingProducts: isLoading, isError: isProductsError, refetch: refetchProducts } = useProducts({
-    sort: 'newest',
-    limit: 10,
+    sort: productSettings.sort || 'newest',
+    limit: productSettings.limit || 10,
+    ...(productSettings.category_id ? { categoryId: productSettings.category_id } : {}),
+    ...(productSettings.collection_id ? { collectionId: productSettings.collection_id } : {}),
     include_total: false,
     include_details: true,
   });
@@ -389,7 +421,7 @@ export default function LandingPage() {
 
 
       {/* 3. New Arrivals Catalog Section */}
-      <section className="mx-auto w-full max-w-[1920px] px-4 pt-6 pb-8 md:px-6 lg:px-8 lg:pt-8 lg:pb-14">
+      {productGridEntry?.is_active === false ? null : <section className="mx-auto w-full max-w-[1920px] px-4 pt-6 pb-8 md:px-6 lg:px-8 lg:pt-8 lg:pb-14">
         
         <SectionHeading
           size="new-arrivals"
@@ -402,8 +434,9 @@ export default function LandingPage() {
             </Link>
           )}
         >
-          New Arrivals
+          {productGrid?.content?.heading || 'New Arrivals'}
         </SectionHeading>
+        {productGrid?.content?.description ? <p className="-mt-3 mb-4 max-w-2xl text-sm text-neutral-600">{productGrid.content.description}</p> : null}
 
         {/* 5-Column Product Grid or Empty State */}
         {isLoading ? (
@@ -415,7 +448,7 @@ export default function LandingPage() {
           >
             <CarouselContent className="-ml-2 md:-ml-3 lg:-ml-4" style={{ touchAction: 'pan-y pinch-zoom' }}>
               {Array.from({ length: 10 }, (_, index) => index + 1).map((n) => (
-                <CarouselItem key={n} className="basis-1/2 space-y-3 pl-2 md:basis-1/3 md:pl-3 lg:basis-1/4 lg:pl-4">
+                <CarouselItem key={n} className={`${PRODUCT_COLUMN_CLASSES[productSettings.desktop_columns] || PRODUCT_COLUMN_CLASSES[4]} space-y-3 pl-2 md:pl-3 lg:pl-4`}>
                   <div className="min-w-0">
                     <Skeleton className="aspect-[4/5] w-full" />
                     <div className="min-h-[5rem] space-y-2 px-1 pt-1">
@@ -454,7 +487,7 @@ export default function LandingPage() {
               {products.map((product) => (
                 <CarouselItem
                   key={product.id || product.product_id}
-                  className="basis-1/2 pl-2 md:basis-1/3 md:pl-3 lg:basis-1/4 lg:pl-4"
+                  className={`${PRODUCT_COLUMN_CLASSES[productSettings.desktop_columns] || PRODUCT_COLUMN_CLASSES[4]} pl-2 md:pl-3 lg:pl-4`}
                 >
                   <ProductCard product={product} presentation="new-arrivals" />
                 </CarouselItem>
@@ -480,7 +513,7 @@ export default function LandingPage() {
           </Carousel>
         )}
 
-      </section>
+      </section>}
 
       {portraitSectionEntry?.is_active !== false && motionImages.length > 0 && (
         <section className="bg-[#080808] pt-6 pb-6 text-white lg:pt-7 lg:pb-8">
@@ -491,7 +524,7 @@ export default function LandingPage() {
               aria-label="Gritmode in Motion lookbook"
               className="group"
             >
-              <SectionHeading
+              {portraitSection?.settings?.show_heading !== false ? <SectionHeading
                 variant="inverse"
                 size="motion"
                 action={(
@@ -510,11 +543,11 @@ export default function LandingPage() {
                 )}
               >
                 {portraitSection?.content?.heading || 'GRITMODE IN MOTION'}
-              </SectionHeading>
+              </SectionHeading> : null}
               <CarouselContent className="-ml-1 md:-ml-[6px] lg:-ml-2" style={{ touchAction: 'pan-y pinch-zoom' }}>
                 {motionImages.map((image) => {
                   return (
-                    <CarouselItem key={image.id} className="basis-2/3 pl-1 md:basis-1/2 md:pl-[6px] lg:basis-1/4 lg:pl-2 2xl:basis-[338px]">
+                    <CarouselItem key={image.id} className={`${portraitSection?.settings?.mobile_columns >= 2 ? 'basis-1/2' : 'basis-2/3'} pl-1 md:basis-1/2 md:pl-[6px] ${MOTION_DESKTOP_COLUMN_CLASSES[portraitSection?.settings?.desktop_columns] || MOTION_DESKTOP_COLUMN_CLASSES[4]} lg:pl-2`}>
                       <div className="overflow-hidden bg-neutral-900">
                         <img
                           src={getSizedProductImageUrl(image.src, 640)}
@@ -529,7 +562,7 @@ export default function LandingPage() {
                 })}
               </CarouselContent>
             </Carousel>
-            <div
+            {portraitSection?.settings?.show_progress !== false ? <div
               className="mt-3 h-0.5 w-full bg-[#444] lg:mt-4"
               role="progressbar"
               aria-label="Lookbook scroll progress"
@@ -538,7 +571,7 @@ export default function LandingPage() {
               aria-valuenow={Math.round(motionProgress * 100)}
             >
               <div className="h-full bg-white transition-[width] duration-150" style={{ width: `${motionProgress * 100}%` }} />
-            </div>
+            </div> : null}
           </div>
         </section>
       )}
@@ -557,7 +590,7 @@ export default function LandingPage() {
                         alt={image.alt}
                         loading="lazy"
                         decoding="async"
-                        className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02] lg:aspect-video"
+                        className={`w-full object-cover transition-transform duration-500 group-hover:scale-[1.02] ${EDITORIAL_RATIO_CLASSES[editorialSection?.settings?.aspect_ratio || '16:9']}`}
                       />
                     </div>
                   ) : (
@@ -567,7 +600,7 @@ export default function LandingPage() {
                         alt={image.alt}
                         loading="lazy"
                         decoding="async"
-                        className="aspect-[4/5] w-full object-cover lg:aspect-video"
+                        className={`w-full object-cover ${EDITORIAL_RATIO_CLASSES[editorialSection?.settings?.aspect_ratio || '16:9']}`}
                       />
                     </div>
                   )}
@@ -588,6 +621,32 @@ export default function LandingPage() {
           </div>
         </section>
       )}
+
+      {imageTextSection?.content?.image?.src ? (
+        <section className="w-full px-4 py-8 md:px-6 lg:px-8 lg:py-12">
+          <div className={`mx-auto grid w-full max-w-[1440px] items-center gap-6 lg:grid-cols-2 lg:gap-12 ${imageTextSection.settings?.image_position === 'right' ? 'lg:[&>div:first-child]:order-2' : ''}`}>
+            <img src={getSizedProductImageUrl(imageTextSection.content.image.src, 1280)} alt={imageTextSection.content.image.alt || imageTextSection.content.heading || 'Gritmode'} loading="lazy" decoding="async" className="aspect-[4/5] w-full object-cover" />
+            <div className="space-y-4">
+              {imageTextSection.content.heading ? <SectionHeading size="collection">{imageTextSection.content.heading}</SectionHeading> : null}
+              {imageTextSection.content.description ? <p className="max-w-xl text-sm leading-7 text-neutral-700 lg:text-base">{imageTextSection.content.description}</p> : null}
+              {imageTextSection.content.href ? <Link href={imageTextSection.content.href} className="inline-flex border-b border-black pb-1 text-xs font-medium uppercase tracking-wider">{imageTextSection.content.cta_label || 'KHÁM PHÁ NGAY'}</Link> : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {masonrySection?.content?.images?.length ? (
+        <section className="w-full bg-white px-4 py-8 text-black md:px-6 lg:px-8 lg:py-12">
+          <div className="mx-auto w-full max-w-[1920px]">
+            {masonrySection.settings?.show_heading !== false ? <SectionHeading size="collection">{masonrySection.content.heading || 'GRITMODE VISUAL DIARY'}</SectionHeading> : null}
+            <div className={`grid gap-2 lg:gap-3 ${GALLERY_COLUMN_CLASSES[`${masonrySection.settings?.mobile_columns || 2}-${masonrySection.settings?.desktop_columns || 4}`] || GALLERY_COLUMN_CLASSES['2-4']}`}>
+              {masonrySection.content.images.map((image, index) => <div key={`${image.src}-${index}`} className="relative aspect-[4/5] overflow-hidden bg-neutral-100">
+                <img src={getSizedProductImageUrl(image.src, 960)} alt={image.alt || 'Gritmode visual diary'} loading="lazy" decoding="async" className="size-full object-cover" />
+              </div>)}
+            </div>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

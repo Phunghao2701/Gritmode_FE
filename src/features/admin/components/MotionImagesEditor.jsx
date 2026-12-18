@@ -23,6 +23,8 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
   const initialized = useRef(false);
   const saveMutation = useSaveHomepageSections();
   const [images, setImages] = useState([]);
+  const [isActive, setIsActive] = useState(true);
+  const [settings, setSettings] = useState({ desktop_columns: 4, mobile_columns: 1.5, show_heading: true });
   const [uploading, setUploading] = useState(false);
   const [cropEditor, setCropEditor] = useState(null);
   const section = getMotionSection(sections);
@@ -30,6 +32,12 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
   useEffect(() => {
     if (isLoading || initialized.current) return;
     const savedImages = section?.content?.images;
+    setIsActive(section?.is_active !== false);
+    setSettings({
+      desktop_columns: section?.settings?.desktop_columns ?? 4,
+      mobile_columns: section?.settings?.mobile_columns ?? 1.5,
+      show_heading: section?.settings?.show_heading !== false,
+    });
     setImages(Array.isArray(savedImages) ? savedImages.flatMap((image, index) => {
       const src = typeof image === 'string' ? image : image?.src;
       return src ? [{
@@ -124,13 +132,11 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
       type: MOTION_TYPE,
       name: section?.name || 'Gritmode In Motion',
       position: section?.position ?? currentSections.length,
-      is_active: section?.is_active ?? true,
+      is_active: isActive,
       settings: {
         ...(section?.settings || {}),
         aspect_ratio: '2:3',
-        desktop_columns: section?.settings?.desktop_columns ?? 4,
-        mobile_columns: section?.settings?.mobile_columns ?? 1.5,
-        show_heading: section?.settings?.show_heading ?? true,
+        ...settings,
       },
       content: {
         ...(section?.content || {}),
@@ -158,9 +164,14 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
             Quản lý bộ ảnh showcase độc lập với sản phẩm. Ảnh được hiển thị theo thứ tự bên dưới, tỉ lệ 2:3.
           </p>
         </div>
-        <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-sm text-neutral-600">
-          {images.length}/{MAX_MOTION_IMAGES} ảnh
-        </span>
+        <div className="flex items-center gap-3">
+          <Button type="button" variant={isActive ? 'default' : 'outline'} onClick={() => setIsActive((current) => !current)}>
+            {isActive ? 'Đang hiển thị' : 'Đang ẩn'}
+          </Button>
+          <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-sm text-neutral-600">
+            {images.length}/{MAX_MOTION_IMAGES} ảnh
+          </span>
+        </div>
       </div>
 
       {isLoading ? <div className="h-40 animate-pulse rounded-xl bg-neutral-100" /> : (
@@ -234,6 +245,11 @@ export default function MotionImagesEditor({ sections = [], isLoading = false })
                 <span className="px-3 text-center text-xs font-normal text-neutral-500">JPEG, PNG hoặc WebP · tối đa 10MB</span>
               </button>
             ) : null}
+          </div>
+          <div className="grid gap-3 rounded-lg border border-neutral-200 p-4 sm:grid-cols-2">
+            <label className="space-y-1.5 text-sm font-medium">Ảnh mỗi khung · máy tính<select value={settings.desktop_columns} onChange={(event) => setSettings((current) => ({ ...current, desktop_columns: Number(event.target.value) }))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3"><option value={3}>3 ảnh</option><option value={4}>4 ảnh</option><option value={5}>5 ảnh</option></select></label>
+            <label className="space-y-1.5 text-sm font-medium">Ảnh mỗi khung · điện thoại<select value={settings.mobile_columns} onChange={(event) => setSettings((current) => ({ ...current, mobile_columns: Number(event.target.value) }))} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3"><option value={1.5}>1,5 ảnh</option><option value={2}>2 ảnh</option></select></label>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={settings.show_heading} onChange={(event) => setSettings((current) => ({ ...current, show_heading: event.target.checked }))} className="size-4 accent-black" />Hiển thị tiêu đề section</label>
           </div>
           {images.length === 0 ? <p className="text-sm text-neutral-500">Chưa có ảnh. Thêm ảnh để hiển thị phần showcase trên trang chủ.</p> : null}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5">
