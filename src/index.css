@@ -397,6 +397,16 @@ html.lenis body {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.homepage-freeform-row-portrait-pair {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.homepage-freeform-row-portrait-pair .homepage-freeform-image {
+  aspect-ratio: 2 / 3;
+}
+
 .homepage-freeform-image {
   aspect-ratio: var(--desktop-aspect-ratio, 4 / 5);
 }
@@ -493,6 +503,13 @@ html.lenis body {
     grid-template-columns: var(--tablet-template-columns, var(--desktop-template-columns, 39fr 61fr));
   }
 
+  .homepage-freeform-row-portrait-pair {
+    grid-template-columns: minmax(0, 52%) minmax(0, 36%);
+    align-items: end;
+    justify-content: center;
+    gap: 24px;
+  }
+
   .homepage-freeform-image {
     aspect-ratio: var(--tablet-aspect-ratio, var(--desktop-aspect-ratio, 4 / 5));
   }
@@ -528,6 +545,13 @@ html.lenis body {
     bottom: 32px;
     left: 32px;
   }
+
+  .homepage-freeform-row-portrait-pair {
+    grid-template-columns: minmax(0, 52%) minmax(0, 36%);
+    align-items: end;
+    justify-content: center;
+    gap: 32px;
+  }
 }
 
 @media (max-width: 767px) {
@@ -544,6 +568,12 @@ html.lenis body {
   .homepage-freeform-row {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
+  }
+
+  .homepage-freeform-row-portrait-pair {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
   }
 
   .homepage-freeform-image {

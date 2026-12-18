@@ -467,6 +467,7 @@ export default function LandingPage() {
           <div className={isAsymmetricPortrait ? 'homepage-freeform-asymmetric-rows' : 'mx-auto flex w-full max-w-none flex-col gap-6 lg:gap-8'}>
             {renderedFreeformRows.map((row, rowIndex) => {
               const fullBleed = row.images.length === 1;
+              const isPortraitPairPreset = rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair';
               const rowPreset = isAsymmetricPortrait
                 ? getAsymmetricPortraitLayout(masonrySection.settings, 'desktop')
                 : null;
@@ -478,7 +479,7 @@ export default function LandingPage() {
                 : null;
               return <div
                 key={row.id || `editorial-row-${rowIndex}`}
-                className={`homepage-freeform-row grid min-w-0 items-end gap-3 md:gap-4 lg:gap-6 ${isAsymmetricPortrait ? `homepage-freeform-row-asymmetric ${!isAsymmetricPortraitLayoutValid(masonrySection.settings, 'desktop') ? 'homepage-freeform-row-invalid-desktop' : ''} ${!isAsymmetricPortraitLayoutValid(masonrySection.settings, 'tablet') ? 'homepage-freeform-row-invalid-tablet' : ''}` : ''} ${fullBleed && !isAsymmetricPortrait ? 'homepage-freeform-row-full-bleed relative left-1/2 w-screen max-w-none shrink-0 -translate-x-1/2' : ''}`}
+                className={`homepage-freeform-row grid min-w-0 items-end gap-3 md:gap-4 lg:gap-6 ${isAsymmetricPortrait ? `homepage-freeform-row-asymmetric ${!isAsymmetricPortraitLayoutValid(masonrySection.settings, 'desktop') ? 'homepage-freeform-row-invalid-desktop' : ''} ${!isAsymmetricPortraitLayoutValid(masonrySection.settings, 'tablet') ? 'homepage-freeform-row-invalid-tablet' : ''}` : ''} ${isPortraitPairPreset ? 'homepage-freeform-row-portrait-pair' : ''} ${fullBleed && !isAsymmetricPortrait ? 'homepage-freeform-row-full-bleed relative left-1/2 w-screen max-w-none shrink-0 -translate-x-1/2' : ''}`}
                 style={{
                   gridTemplateColumns: fullBleed ? 'minmax(0, 1fr)' : undefined,
                   ...(isAsymmetricPortrait ? {

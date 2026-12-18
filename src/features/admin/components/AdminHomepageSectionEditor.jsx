@@ -222,6 +222,7 @@ function SectionPreview({ section, type, device }) {
       </div> : null}
       {type === 'masonry_gallery' ? <div className={isAsymmetricPortrait ? 'homepage-freeform-asymmetric homepage-freeform-asymmetric-rows' : 'space-y-3 p-3 sm:p-4'} style={isAsymmetricPortrait ? { display: 'flex', flexDirection: 'column', gap: `${freeformPreset.gap}px`, padding: `${freeformPreset.paddingY}px ${freeformPreset.paddingX}px` } : undefined}>{rows.flatMap((row, rowIndex) => {
         const rowImages = (row.images || []).filter((image) => image.src);
+        const isPortraitPairPreset = rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair';
         const rowChunks = isAsymmetricPortrait
           ? Array.from({ length: Math.ceil(rowImages.length / 2) }, (_, index) => rowImages.slice(index * 2, index * 2 + 2))
           : [rowImages];
@@ -237,7 +238,7 @@ function SectionPreview({ section, type, device }) {
               ? `minmax(0, ${freeformPreset.primaryWidth}%) minmax(0, ${freeformPreset.secondaryWidth}%)`
               : `minmax(0, ${freeformPreset.primaryWidth}%)`
           : device === 'mobile' ? 'minmax(0, 1fr)' : device === 'tablet' ? getColumns('tablet', 40) : getColumns('desktop', 39);
-        return <div key={`${row.id || rowIndex}-${chunkIndex}`} className={`homepage-freeform-row grid items-end ${isAsymmetricPortrait ? 'homepage-freeform-row-asymmetric' : ''}`} style={{ gap: isAsymmetricPortrait ? `${freeformPreset.gap}px` : undefined, gridTemplateColumns: template, justifyContent: isAsymmetricPortrait ? 'center' : undefined }}>{visibleImages.map((image, index) => {
+        return <div key={`${row.id || rowIndex}-${chunkIndex}`} className={`homepage-freeform-row grid items-end ${isAsymmetricPortrait ? 'homepage-freeform-row-asymmetric' : ''} ${isPortraitPairPreset ? 'homepage-freeform-row-portrait-pair' : ''}`} style={{ gap: isPortraitPairPreset ? (device === 'mobile' ? '16px' : device === 'tablet' ? '24px' : '32px') : isAsymmetricPortrait ? `${freeformPreset.gap}px` : undefined, gridTemplateColumns: isPortraitPairPreset ? device === 'mobile' ? 'minmax(0, 1fr)' : 'minmax(0, 52%) minmax(0, 36%)' : template, justifyContent: isPortraitPairPreset || isAsymmetricPortrait ? 'center' : undefined, alignItems: isPortraitPairPreset && device === 'mobile' ? 'start' : undefined }}>{visibleImages.map((image, index) => {
           const desktopRatio = String(image.layout?.desktop?.aspectRatio || (index === 0 ? '3:5' : '3:2')).replace(':', ' / ');
           const tabletRatio = String(image.layout?.tablet?.aspectRatio || (index === 0 ? '3:5' : '3:2')).replace(':', ' / ');
           const mobileRatio = String(image.layout?.mobile?.aspectRatio || '4:5').replace(':', ' / ');
@@ -247,7 +248,7 @@ function SectionPreview({ section, type, device }) {
           const validCta = (isAsymmetricPortrait ? image.cta?.enabled !== false : image.cta?.enabled === true)
             && typeof image.cta?.href === 'string'
             && image.cta.href.trim();
-          return <div key={image.id || `${image.src}-${index}`} className={`homepage-freeform-image relative overflow-hidden bg-neutral-100 ${isAsymmetricPortrait ? `homepage-freeform-portrait-image ${validCta ? 'homepage-freeform-has-cta' : ''}` : ''}`} style={{ aspectRatio, width: isAsymmetricPortrait && visibleImages.length === 1 ? `${freeformPreset.primaryWidth}%` : undefined, justifySelf: isAsymmetricPortrait && visibleImages.length === 1 ? 'center' : undefined }}>{image.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className={image.object_fit === 'contain' ? 'object-contain' : 'object-cover'} style={{ objectPosition: image.focal_point || 'center', backgroundColor: image.object_fit === 'contain' ? '#fff' : undefined }} /> : null}{validCta ? <span className={isAsymmetricPortrait ? 'homepage-freeform-portrait-cta' : 'absolute bottom-3 left-3'}>{image.cta.label || 'KHÁM PHÁ NGAY ↗'}</span> : null}</div>;
+          return <div key={image.id || `${image.src}-${index}`} className={`homepage-freeform-image relative overflow-hidden bg-neutral-100 ${isAsymmetricPortrait ? `homepage-freeform-portrait-image ${validCta ? 'homepage-freeform-has-cta' : ''}` : ''}`} style={{ aspectRatio: isPortraitPairPreset ? '2 / 3' : aspectRatio, width: isAsymmetricPortrait && visibleImages.length === 1 ? `${freeformPreset.primaryWidth}%` : undefined, justifySelf: isAsymmetricPortrait && visibleImages.length === 1 ? 'center' : undefined }}>{image.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className={image.object_fit === 'contain' ? 'object-contain' : 'object-cover'} style={{ objectPosition: image.focal_point || 'center', backgroundColor: image.object_fit === 'contain' ? '#fff' : undefined }} /> : null}{validCta ? <span className={isAsymmetricPortrait ? 'homepage-freeform-portrait-cta' : 'absolute bottom-3 left-3'}>{image.cta.label || 'KHÁM PHÁ NGAY ↗'}</span> : null}</div>;
         })}</div>;
         });
       })}</div> : null}
@@ -553,14 +554,15 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
                   <Button type="button" size="sm" variant="outline" disabled={rowIndex === freeformRows.length - 1} onClick={() => updateFreeformRows((rows) => { const next = [...rows]; [next[rowIndex], next[rowIndex + 1]] = [next[rowIndex + 1], next[rowIndex]]; return next; })} aria-label={`Chuyển hàng ${rowIndex + 1} xuống`}>↓</Button>
                   <Button type="button" size="sm" variant="outline" disabled={freeformRows.length === 1} onClick={() => updateFreeformRows((rows) => rows.filter((_, index) => index !== rowIndex))}>Xóa hàng</Button>
                 </div></div>
+                {rowIndex === 1 ? <label className="block space-y-1 text-xs font-medium">Preset bố cục hàng 2<select value={row.layout?.preset || 'portrait_pair'} onChange={(event) => updateFreeformRows((rows) => rows.map((item, index) => index === rowIndex ? { ...item, layout: { ...item.layout, preset: event.target.value } } : item))} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm"><option value="portrait_pair">2 ảnh dọc · 52/36 · tỉ lệ 2:3</option><option value="portrait_landscape">Portrait + Landscape · tùy chỉnh</option></select></label> : null}
                 <div className="grid gap-3 sm:grid-cols-2">
                   {row.images.map((image, imageIndex) => <div key={image.id || `${row.id}-${imageIndex}`} className="min-w-0 space-y-2">
                     <ImagePicker image={image} index={imageIndex} uploading={uploading} onUpload={() => selectImage(imageIndex, 'rows', rowIndex)} onCrop={() => openCrop(image, imageIndex, 'rows', rowIndex)} onRemove={() => removeFreeformImage(rowIndex, imageIndex)} />
-                    {!isAsymmetricPortrait ? <><label className="block space-y-1 text-xs font-medium">Chiều rộng desktop<select value={image.layout?.desktop?.width || (imageIndex === 0 ? 39 : 61)} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, desktop: { ...image.layout?.desktop, width: Number(event.target.value) } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{[[25, '25%'], [33, '33%'], [39, '39%'], [50, '50%'], [61, '61%'], [67, '67%'], [75, '75%'], [100, '100%']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                    {!isAsymmetricPortrait && !(rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair') ? <><label className="block space-y-1 text-xs font-medium">Chiều rộng desktop<select value={image.layout?.desktop?.width || (imageIndex === 0 ? 39 : 61)} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, desktop: { ...image.layout?.desktop, width: Number(event.target.value) } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{[[25, '25%'], [33, '33%'], [39, '39%'], [50, '50%'], [61, '61%'], [67, '67%'], [75, '75%'], [100, '100%']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block space-y-1 text-xs font-medium">Tỉ lệ desktop<select value={image.layout?.desktop?.aspectRatio || (imageIndex === 0 ? '3:5' : '3:2')} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, desktop: { ...image.layout?.desktop, aspectRatio: event.target.value } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{['3:5', '3:2', '4:5', '16:9'].map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
                       <label className="block space-y-1 text-xs font-medium">Tỉ lệ mobile<select value={image.layout?.mobile?.aspectRatio || '4:5'} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, mobile: { ...image.layout?.mobile, width: 100, aspectRatio: event.target.value } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{['4:5', '3:2', '16:9'].map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
-                    </div></> : <p className="text-xs text-neutral-500">Tỉ lệ ảnh và chiều rộng được chỉnh trong Layout → Kích thước theo thiết bị.</p>}
+                    </div></> : rowIndex === 1 && (row.layout?.preset || 'portrait_pair') === 'portrait_pair' ? <p className="text-xs text-neutral-500">Preset đặt ảnh này rộng {imageIndex === 0 ? '52%' : '36%'} với tỉ lệ 2:3; đổi preset để chỉnh thủ công.</p> : <p className="text-xs text-neutral-500">Tỉ lệ ảnh và chiều rộng được chỉnh trong Layout → Kích thước theo thiết bị.</p>}
                     <Field label="Alt ảnh" value={image.alt} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'alt', value)} maxLength={300} />
                     {isAsymmetricPortrait ? <div className="grid grid-cols-2 gap-2">
                       <label className="block space-y-1 text-xs font-medium">Cách hiển thị<select value={image.object_fit || 'cover'} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'object_fit', event.target.value)} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm"><option value="cover">Crop vừa khung</option><option value="contain">Hiện toàn ảnh</option></select></label>
@@ -612,16 +614,19 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
             {editorialLayout === 'freeform' ? <>
               <div className="space-y-3 border-t border-neutral-200 pt-4">
                 <p className="text-sm font-medium">Preset Free-form</p>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3">
                   {[
                     { id: FREEFORM_GALLERY_PRESETS.portraitLandscape, title: 'Portrait + Landscape', detail: 'Layout hiện tại · giữ nguyên ảnh ngang/dọc' },
-                    { id: FREEFORM_GALLERY_PRESETS.asymmetricPortrait, title: 'Asymmetric Portrait', detail: 'Hai ảnh dọc 2:3 · ảnh chính lớn hơn · căn đáy' },
                   ].map((preset) => {
-                    const selected = (section.settings.freeform_preset || FREEFORM_GALLERY_PRESETS.portraitLandscape) === preset.id;
+                    const savedPreset = section.settings.freeform_preset;
+                    const activePreset = Object.values(FREEFORM_GALLERY_PRESETS).includes(savedPreset)
+                      ? savedPreset
+                      : FREEFORM_GALLERY_PRESETS.portraitLandscape;
+                    const selected = activePreset === preset.id;
                     return <button key={preset.id} type="button" aria-pressed={selected} onClick={() => updateSettings('freeform_preset', preset.id)} className={`rounded-lg border p-3 text-left transition hover:border-neutral-500 ${selected ? 'border-neutral-950 bg-neutral-50 ring-1 ring-neutral-950' : 'border-neutral-200 bg-white'}`}>
                       <span className="mb-2 grid h-20 grid-cols-[52fr_36fr] items-end justify-center gap-2 bg-neutral-100 p-2">
-                        <span className={`block aspect-[2/3] ${preset.id === FREEFORM_GALLERY_PRESETS.asymmetricPortrait ? 'bg-neutral-700' : 'bg-neutral-700'}`} />
-                        <span className={`block ${preset.id === FREEFORM_GALLERY_PRESETS.asymmetricPortrait ? 'aspect-[2/3]' : 'aspect-[3/2]'} bg-neutral-400`} />
+                        <span className="block aspect-[2/3] bg-neutral-700" />
+                        <span className="block aspect-[3/2] bg-neutral-400" />
                       </span>
                       <span className="block text-sm font-semibold">{preset.title}</span>
                       <span className="mt-1 block text-xs text-neutral-500">{preset.detail}</span>

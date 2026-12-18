@@ -8,7 +8,6 @@ export const EDITORIAL_GALLERY_LAYOUTS = [
 
 export const FREEFORM_GALLERY_PRESETS = {
   portraitLandscape: 'portrait_landscape',
-  asymmetricPortrait: 'asymmetric_portrait',
 };
 
 export const DEFAULT_ASYMMETRIC_PORTRAIT_LAYOUT = {
@@ -17,9 +16,9 @@ export const DEFAULT_ASYMMETRIC_PORTRAIT_LAYOUT = {
   mobile: { primaryWidth: 100, secondaryWidth: 100, primaryAspectRatio: '2:3', secondaryAspectRatio: '2:3', gap: 16, paddingX: 16, paddingY: 24 },
 };
 
-export const isAsymmetricPortraitPreset = (sectionOrSettings) => {
-  const settings = sectionOrSettings?.settings || sectionOrSettings;
-  return settings?.freeform_preset === FREEFORM_GALLERY_PRESETS.asymmetricPortrait;
+// Legacy asymmetric_portrait values intentionally fall back to portrait_landscape.
+export const isAsymmetricPortraitPreset = () => {
+  return false;
 };
 
 export const getAsymmetricPortraitLayout = (settings, device) => ({
