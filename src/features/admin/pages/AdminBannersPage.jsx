@@ -482,6 +482,7 @@ export default function AdminBannersPage() {
         autoplay: draft.image_count > 1 && draft.autoplay,
         text_alignment: draft.text_alignment || 'center',
         overlay_opacity: draft.overlay_opacity,
+        overlay_opacity_version: 2,
       },
       content: {
         ...(existingHero?.content || {}),
