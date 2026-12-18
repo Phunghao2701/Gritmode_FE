@@ -1076,51 +1076,6 @@ export default function MainLayout({ children }) {
 
       {/* DirtyCoins Style Streetwear Footer */}
       <footer className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-black text-neutral-600 dark:text-neutral-400">
-
-        {/* Top Newsletter & Culture Section */}
-        <div className="border-b border-neutral-800 bg-[#080808] py-8 text-white">
-          <div className="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-3 px-4 text-center md:px-6">
-            <div>
-              <span className="block text-[22px] font-black uppercase tracking-wide text-white md:text-[28px]">
-                GRITMODE® SQUAD
-              </span>
-              <h3 className="mt-0.5 font-sans text-[10px] font-[550] uppercase tracking-widest text-white/75 sm:text-xs">GIA NHẬP CỘNG ĐỒNG STREETWEAR</h3>
-              <p className="mt-1 text-[10px] font-[550] uppercase tracking-widest text-white/65 sm:text-xs">
-                Nhận thông báo sớm nhất về các đợt phát hành Drop giới hạn và ưu đãi đặc quyền.
-              </p>
-
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const emailInput = e.target.elements.newsletter_email?.value?.trim();
-                if (emailInput) {
-                  import('../../shared/utils/toast').then(({ toast }) => {
-                    toast.success('Cảm ơn bạn đã đăng ký nhận tin từ Gritmode!');
-                  });
-                  e.target.reset();
-                }
-              }}
-              className="flex w-full gap-2"
-            >
-              <input
-                name="newsletter_email"
-                type="email"
-                autoComplete="email"
-                placeholder="Nhập địa chỉ email của bạn..."
-                required
-                className="h-11 min-w-0 flex-1 border border-white/80 bg-transparent px-4 text-xs font-[550] text-white placeholder:text-white/60 placeholder:font-normal focus:outline-none focus:border-white transition-all"
-              />
-              <button
-                type="submit"
-                className="flex h-11 w-24 shrink-0 items-center justify-center bg-white text-xs font-[550] uppercase tracking-wider text-black hover:bg-neutral-200 transition-colors cursor-pointer md:w-36"
-              >
-                ĐĂNG KÝ
-              </button>
-            </form>
-          </div>
-        </div>
-
         {/* Footer Navigation Columns (5 Columns) */}
         <div className="mx-auto w-full max-w-[1920px] px-4 pt-8 pb-6 md:px-6 lg:px-8">
           <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5 lg:gap-8">
@@ -1287,7 +1242,6 @@ export default function MainLayout({ children }) {
             <p>DESIGNED FOR VIETNAMESE STREET CULTURE</p>
           </div>
         </div>
-
       </footer>
 
     </div>
