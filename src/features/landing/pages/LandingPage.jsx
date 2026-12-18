@@ -254,10 +254,10 @@ export default function LandingPage() {
       
       {/* 1. Cinematic Streetwear Hero Banner */}
       {homepageHero?.is_active === false ? null : (
-      <section data-home-hero style={{ order: 0 }} className="relative aspect-[3/4] w-full overflow-hidden bg-black text-white select-none md:aspect-[2/1] lg:aspect-[2.8/1]">
+      <section data-home-hero style={{ order: 0 }} className="relative min-h-[75vh] w-full overflow-hidden bg-black text-white select-none sm:min-h-[92vh]">
         <div
           onClick={handleHeroClick}
-          className="group relative flex size-full cursor-pointer flex-col justify-end overflow-hidden p-4 sm:p-6 lg:p-14"
+          className="group absolute inset-0 flex cursor-pointer flex-col justify-end overflow-hidden p-4 sm:p-6 lg:p-14"
         >
           {isHeroError ? (
             <div className="absolute inset-0 flex items-center justify-center bg-neutral-950 p-6">
