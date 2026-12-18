@@ -28,17 +28,17 @@ const EMPTY_SECTIONS = [];
 const ImageCropModal = dynamic(() => import('../../../shared/components/media/ImageCropModal'), { ssr: false, loading: () => null });
 const HOMEPAGE_SECTION_TABS = [
   { type: HERO_TYPE, label: 'Hero Banner', description: 'Ảnh hoặc video mở đầu trang chủ.' },
+  { type: 'product_grid', label: 'NEW ARRIVALS', description: 'Sản phẩm được chọn trên trang chủ.' },
+  { type: 'image_text', label: 'Full-width Campaign', description: 'Một ảnh campaign tràn chiều rộng, có thể đặt CTA trên ảnh.' },
+  { type: 'masonry_gallery', label: 'Free-form Editorial', description: 'Sắp xếp ảnh dọc và ngang thành nhiều hàng.' },
   { type: MOTION_TYPE, label: 'GRITMODE IN MOTION', description: 'Dải ảnh dọc kéo ngang.' },
   { type: 'editorial_grid', label: 'SHOP THE COLLECTION', description: 'Các ảnh campaign dẫn tới collection.' },
-  { type: 'image_text', label: 'Image & Text', description: 'Ảnh đi cùng nội dung giới thiệu.' },
-  { type: 'masonry_gallery', label: 'GRITMODE EDITORIAL', description: 'Collage sáu ảnh với hai khung dọc hai bên.' },
-  { type: 'product_grid', label: 'NEW ARRIVALS', description: 'Sản phẩm được chọn trên trang chủ.' },
 ];
 const makeHomepageSection = (type, position, heroDraft) => {
   const common = { type, name: HOMEPAGE_SECTION_TABS.find((item) => item.type === type)?.label || type, position, is_active: type === HERO_TYPE, settings: {}, content: {} };
   if (type === HERO_TYPE) return {
     ...common,
-    settings: { image_count: heroDraft?.image_count || 1, autoplay: heroDraft?.autoplay || false, text_alignment: heroDraft?.text_alignment || 'center', overlay_opacity: heroDraft?.overlay_opacity ?? 1, overlay_opacity_version: 2 },
+    settings: { image_count: heroDraft?.image_count || 1, autoplay: heroDraft?.autoplay || false, text_alignment: heroDraft?.text_alignment || 'left', overlay_opacity: heroDraft?.overlay_opacity ?? 1, overlay_opacity_version: 2 },
     content: {
       heading: heroDraft?.heading || 'NEW COLLECTION',
       subtitle: heroDraft?.subtitle || '',
@@ -51,11 +51,11 @@ const makeHomepageSection = (type, position, heroDraft) => {
       images: heroDraft?.images || [],
     },
   };
-  if (type === 'product_grid') return { ...common, name: 'New Arrivals', is_active: false, settings: { desktop_columns: 4, mobile_columns: 2, gap: 16, limit: 8, sort: 'newest', show_heading: true }, content: { heading: 'NEW ARRIVALS', description: '' } };
+  if (type === 'product_grid') return { ...common, name: 'New Arrivals', is_active: false, settings: { desktop_columns: 4, mobile_columns: 2, gap: 24, limit: 4, sort: 'newest', show_heading: true }, content: { heading: 'NEW ARRIVALS', description: '' } };
   if (type === MOTION_TYPE) return { ...common, name: 'Gritmode In Motion', is_active: false, settings: { aspect_ratio: '2:3', desktop_columns: 4, mobile_columns: 1.5, show_heading: true, show_progress: true }, content: { heading: 'GRITMODE IN MOTION', images: [] } };
   if (type === 'editorial_grid') return { ...common, name: 'Shop The Collection', is_active: false, settings: { desktop_columns: 2, mobile_columns: 2, gap: 24, aspect_ratio: '16:9', show_heading: true }, content: { heading: 'SHOP THE COLLECTION', items: [{}, {}] } };
-  if (type === 'image_text') return { ...common, name: 'Image & Text', is_active: false, settings: { image_position: 'left', background: '#ffffff' }, content: { heading: '', description: '', cta_label: 'KHÁM PHÁ NGAY' } };
-  return { ...common, name: 'Gritmode Editorial', is_active: false, settings: { layout: 'editorial_collage', desktop_columns: 4, mobile_columns: 2, gap: 8, show_heading: true }, content: { heading: 'GRITMODE EDITORIAL', images: [] } };
+  if (type === 'image_text') return { ...common, name: 'Full-width Campaign', is_active: false, settings: { presentation: 'full_width_campaign', image_position: 'left', background: '#ffffff' }, content: { heading: '', description: '', cta_label: 'SHOP COLLECTION', image: { src: '', alt: '' } } };
+  return { ...common, name: 'Free-form Editorial', is_active: false, settings: { layout: 'freeform', desktop_columns: 2, mobile_columns: 1, gap: 24, show_heading: false }, content: { heading: '', images: [], rows: [{ id: `row-${Date.now()}`, images: [] }] } };
 };
 
 const getHero = (sections = []) => sections.find((section) => section.type === HERO_TYPE);
@@ -79,7 +79,7 @@ function HeroPreview({ draft, device }) {
   }, [activeIndex, device, images.length]);
 
   return (
-    <div className={`relative isolate overflow-hidden bg-neutral-950 text-white ${device === 'mobile' ? 'mx-auto aspect-[9/16] w-[min(100%,300px)] rounded-[2rem] border-[6px] border-neutral-900' : 'aspect-video w-full rounded-xl'}`}>
+    <div className={`relative isolate overflow-hidden bg-neutral-950 text-white ${device === 'mobile' ? 'mx-auto aspect-[3/4] w-[min(100%,300px)] rounded-[2rem] border-[6px] border-neutral-900' : device === 'tablet' ? 'mx-auto aspect-[4/3] w-full max-w-[768px] rounded-xl' : 'aspect-[16/9] w-full rounded-xl'}`}>
       {draft.media_mode === 'video' && draft.media_url ? (
         <video src={draft.media_url} muted autoPlay={draft.autoplay} loop playsInline className="absolute inset-0 size-full object-cover" />
       ) : draft.media_mode === 'gif' && draft.media_url ? (
@@ -118,11 +118,11 @@ function HeroPreview({ draft, device }) {
         <div className="absolute inset-0 grid place-items-center bg-neutral-800 text-sm text-white/70">Ảnh Hero sẽ hiển thị ở đây</div>
       )}
       <div style={{ opacity: draft.overlay_opacity }} className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/30" />
-      <div className={`absolute inset-x-4 bottom-[10%] z-10 mx-auto flex max-w-2xl flex-col items-center text-center ${device === 'mobile' ? 'space-y-2' : 'space-y-3'}`}>
+      <div className={`absolute inset-y-0 z-10 flex max-w-2xl flex-col justify-center px-4 text-left sm:px-6 lg:px-10 ${draft.text_alignment === 'right' ? 'right-0 items-end text-right' : draft.text_alignment === 'center' ? 'inset-x-0 mx-auto items-center text-center' : 'left-0 items-start'} ${device === 'mobile' ? 'space-y-2' : 'space-y-3'}`}>
         <span className="border-b border-white/30 pb-1 text-[9px] font-black uppercase tracking-[0.2em] text-white/80 sm:text-xs">{draft.subtitle || 'SEASON DROP 2026'}</span>
         <h3 className={`font-sans font-black uppercase tracking-[0.14em] drop-shadow-2xl ${device === 'mobile' ? 'text-2xl' : 'text-3xl sm:text-6xl'}`}>{draft.heading || 'GRITMODE SIGNATURE'}</h3>
         {draft.description ? <p className={`max-w-lg font-medium uppercase leading-relaxed tracking-widest text-neutral-200 ${device === 'mobile' ? 'line-clamp-3 text-[9px]' : 'text-[10px] sm:text-sm'}`}>{draft.description}</p> : null}
-        <span className={`rounded-full border-2 border-white px-5 py-2 font-medium uppercase tracking-widest text-white ${device === 'mobile' ? 'text-[9px]' : 'text-[10px] sm:px-8 sm:py-3 sm:text-xs'}`}>{draft.cta_label || 'KHÁM PHÁ NGAY'}</span>
+        <span className={`border border-white bg-white px-5 py-2 font-medium uppercase tracking-widest text-black ${device === 'mobile' ? 'text-[9px]' : 'text-[10px] sm:px-8 sm:py-3 sm:text-xs'}`}>{draft.cta_label || 'KHÁM PHÁ NGAY'}</span>
       </div>
       {images.length > 1 && (device === 'mobile' || isSlideshow) ? <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-1.5" aria-label={`Ảnh ${activeIndex + 1} trên ${images.length}`}>
         {images.map((image, index) => <button key={`${image.src}-indicator-${index}`} type="button" aria-label={`Xem ảnh ${index + 1}`} onClick={() => setActiveIndex(index)} className={`size-2 rounded-full ${index === activeIndex ? 'bg-white' : 'bg-white/45'}`} />)}
@@ -231,6 +231,30 @@ export default function AdminBannersPage() {
     } catch { /* shared mutation reports the API error */ }
   };
 
+  const deleteHomepageSection = async (section) => {
+    if (section.type === HERO_TYPE || saveMutation.isPending) return;
+    const label = HOMEPAGE_SECTION_TABS.find((item) => item.type === section.type)?.label || section.name;
+    if (!window.confirm(`Xóa “${label}” khỏi trang chủ? Nội dung cấu hình của section này cũng sẽ bị xóa.`)) return;
+
+    const nextSections = sections
+      .filter((item) => item.type !== section.type)
+      .map((item, position) => ({ ...item, position }));
+    try {
+      await saveMutation.mutateAsync(nextSections);
+      setSectionDrafts((current) => {
+        const next = { ...current };
+        delete next[section.type];
+        return next;
+      });
+      if (activeSectionTab === section.type) {
+        const nextActiveSection = nextSections.find((item) => item.type === HERO_TYPE) || nextSections[0] || null;
+        setActiveSectionTab(nextActiveSection?.type || HERO_TYPE);
+        setDraftSection(nextActiveSection);
+        setSettingsTab('content');
+      }
+    } catch { /* shared mutation reports the API error */ }
+  };
+
   const addHomepageSection = async (type) => {
     if (sections.some((section) => section.type === type)) {
       selectSection(type);
@@ -273,7 +297,7 @@ export default function AdminBannersPage() {
         is_active: current?.is_active ?? true,
         image_count: Math.min(4, Math.max(1, Number(settings.image_count) || content.images?.length || 1)),
         autoplay: settings.autoplay ?? false,
-        text_alignment: settings.text_alignment || 'center',
+        text_alignment: settings.text_alignment || 'left',
         overlay_opacity: normalizeHeroOverlayOpacity(settings),
         media_mode: content.media_mode || 'images',
         media_url: content.media_url || '',
@@ -479,7 +503,7 @@ export default function AdminBannersPage() {
         ...(existingHero?.settings || {}),
         image_count: draft.image_count,
         autoplay: draft.image_count > 1 && draft.autoplay,
-        text_alignment: draft.text_alignment || 'center',
+        text_alignment: draft.text_alignment || 'left',
         overlay_opacity: draft.overlay_opacity,
         overlay_opacity_version: 2,
       },
@@ -558,6 +582,7 @@ export default function AdminBannersPage() {
                     {section.type !== HERO_TYPE ? <>
                       <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Đưa ${config?.label} lên trước`} disabled={savingOrder || orderedSections.filter((item) => item.type !== HERO_TYPE)[0]?.type === section.type} onClick={() => moveSection(section.type, -1)}><ArrowUp className="size-3.5" /></Button>
                       <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Đưa ${config?.label} xuống sau`} disabled={savingOrder || orderedSections.filter((item) => item.type !== HERO_TYPE).at(-1)?.type === section.type} onClick={() => moveSection(section.type, 1)}><ArrowDown className="size-3.5" /></Button>
+                      <Button type="button" variant="ghost" size="icon" className="size-7 text-red-600 hover:bg-red-50 hover:text-red-700" aria-label={`Xóa ${config?.label}`} title="Xóa section" disabled={saveMutation.isPending || savingOrder} onClick={() => void deleteHomepageSection(section)}><Trash2 className="size-3.5" /></Button>
                     </> : null}
                   </div>
                 </article>;
@@ -576,6 +601,7 @@ export default function AdminBannersPage() {
             <div className="flex items-center gap-2">
               <span className="mr-2 text-xs font-medium text-neutral-500">Preview</span>
               <Button type="button" size="sm" variant={previewDevice === 'desktop' ? 'default' : 'outline'} onClick={() => setPreviewDevice('desktop')}><Monitor className="mr-1.5 size-3.5" />Desktop</Button>
+              <Button type="button" size="sm" variant={previewDevice === 'tablet' ? 'default' : 'outline'} onClick={() => setPreviewDevice('tablet')}><Monitor className="mr-1.5 size-3.5" />Tablet</Button>
               <Button type="button" size="sm" variant={previewDevice === 'mobile' ? 'default' : 'outline'} onClick={() => setPreviewDevice('mobile')}><Smartphone className="mr-1.5 size-3.5" />Mobile</Button>
             </div>
             <HomepageCanvasPreview sections={orderedSections} collections={liveCollections} selectedType={activeSectionTab} previewDevice={previewDevice} draftSection={draftSection} onSelectSection={selectSection} />
@@ -735,10 +761,11 @@ export default function AdminBannersPage() {
                 </div>
                 <div className="flex gap-2 rounded-full border border-[#e7e3dd] bg-[#f7f5f1] p-1" role="group" aria-label="Kích thước preview">
                   <Button type="button" size="sm" className="rounded-full px-4" variant={previewDevice === 'desktop' ? 'default' : 'ghost'} onClick={() => setPreviewDevice('desktop')}>Máy tính</Button>
+                  <Button type="button" size="sm" className="rounded-full px-4" variant={previewDevice === 'tablet' ? 'default' : 'ghost'} onClick={() => setPreviewDevice('tablet')}>Tablet</Button>
                   <Button type="button" size="sm" className="rounded-full px-4" variant={previewDevice === 'mobile' ? 'default' : 'ghost'} onClick={() => setPreviewDevice('mobile')}>Điện thoại</Button>
                 </div>
               </div>
-              <div className={previewDevice === 'mobile' ? 'rounded-2xl bg-[#f2f0ec] p-5' : ''}>
+              <div className={previewDevice === 'mobile' ? 'rounded-2xl bg-[#f2f0ec] p-5' : previewDevice === 'tablet' ? 'rounded-2xl bg-[#f2f0ec] p-5' : ''}>
                 <HeroPreview draft={draft} device={previewDevice} />
               </div>
             </section>

@@ -12,8 +12,6 @@ import { useCollections } from '../../collections/hooks/useCollection';
 import {
   EDITORIAL_GALLERY_LAYOUTS,
   getEditorialGalleryImages,
-  getEditorialGridClass,
-  getEditorialImageClass,
   normalizeEditorialLayout,
 } from '@/shared/utils/homepageEditorialLayouts';
 
@@ -21,11 +19,60 @@ const MAX_IMAGES = 20;
 const ImageCropModal = dynamic(() => import('../../../shared/components/media/ImageCropModal'), { ssr: false, loading: () => null });
 const TYPES = {
   editorial_grid: { name: 'Shop The Collection', heading: 'SHOP THE COLLECTION', description: 'Hai ảnh campaign dẫn khách đến danh mục hoặc bộ sưu tập.' },
-  image_text: { name: 'Image & Text', heading: 'Câu chuyện thương hiệu', description: 'Một ảnh kết hợp nội dung giới thiệu và liên kết.' },
-  masonry_gallery: { name: 'Gritmode Editorial', heading: 'GRITMODE EDITORIAL', description: 'Chọn layout để sắp xếp bộ ảnh campaign.' },
+  image_text: { name: 'Full-width Campaign', heading: 'Campaign toàn khung', description: 'Ảnh campaign tràn chiều rộng với CTA tùy chọn.' },
+  masonry_gallery: { name: 'Free-form Editorial', heading: 'Free-form Editorial', description: 'Sắp xếp ảnh dọc và ngang thành từng hàng.' },
   product_grid: { name: 'New Arrivals', heading: 'NEW ARRIVALS', description: 'Sản phẩm tự lấy theo thứ tự mới nhất hoặc bộ sưu tập.' },
 };
 const ratioOptions = ['16:9', '4:5', '2:3'];
+const getHomepageImageProfile = (section, target) => {
+  if (section.type === 'image_text') return 'banner';
+  if (section.type === 'editorial_grid') {
+    return String(section.settings?.aspect_ratio || '16:9').split(':').map(Number)[0] >= 1 ? 'banner' : 'lookbook';
+  }
+  if (section.type === 'masonry_gallery') {
+    const image = target.field === 'rows'
+      ? section.content.rows?.[target.rowIndex]?.images?.[target.index]
+      : section.content.images?.find((item, index) => (Number.isInteger(item.slot_index) ? item.slot_index : index) === target.index);
+    const ratio = String(image?.layout?.desktop?.aspectRatio || (target.index === 0 ? '3:5' : '3:2')).split(':').map(Number);
+    return ratio[0] >= ratio[1] ? 'banner' : 'lookbook';
+  }
+  return 'lookbook';
+};
+const defaultGalleryImage = (index) => ({
+  src: '',
+  alt: '',
+  layout: {
+    desktop: { width: index === 0 ? 39 : 61, aspectRatio: index === 0 ? '3:5' : '3:2' },
+    tablet: { width: index === 0 ? 40 : 60, aspectRatio: index === 0 ? '3:5' : '3:2' },
+    mobile: { width: 100, aspectRatio: '4:5' },
+  },
+});
+
+const getFreeformRows = (content = {}) => {
+  const legacyImages = (content.images || []).filter((image) => image?.src);
+  if (Array.isArray(content.rows) && content.rows.length) {
+    const hasConfiguredRowImages = content.rows.some((row) => row.images?.some((image) => image?.src));
+    if (hasConfiguredRowImages || legacyImages.length === 0) {
+      return content.rows.map((row, index) => ({
+        ...row,
+        id: row.id || `editorial-row-${index + 1}`,
+        images: Array.isArray(row.images) && row.images.length ? row.images : [defaultGalleryImage(0), defaultGalleryImage(1)],
+      }));
+    }
+  }
+  const images = legacyImages;
+  if (!images.length) return [{ id: 'editorial-row-1', images: [defaultGalleryImage(0), defaultGalleryImage(1)] }];
+  const rows = [];
+  for (let start = 0; start < images.length; start += 2) {
+    const rowImages = images.slice(start, start + 2).map((image, index) => ({
+      ...image,
+      layout: image.layout || defaultGalleryImage(index).layout,
+    }));
+    if (rowImages.length === 1) rowImages[0].layout.desktop.width = 100;
+    rows.push({ id: `editorial-row-${rows.length + 1}`, images: rowImages });
+  }
+  return rows;
+};
 
 const cleanSection = (section) => {
   const content = { ...section.content };
@@ -33,6 +80,13 @@ const cleanSection = (section) => {
   if (content.image && !content.image.src) delete content.image;
   if (Array.isArray(content.items)) content.items = content.items.filter((item) => item?.src || item?.collection_id);
   if (Array.isArray(content.images)) content.images = content.images.filter((image) => image?.src);
+  if (Array.isArray(content.rows)) content.rows = content.rows.map((row) => ({
+    ...row,
+    images: (row.images || []).filter((image) => image?.src).map((image) => ({
+      ...image,
+      ...(image.cta ? { cta: { ...image.cta, ...(typeof image.cta.href === 'string' && !image.cta.href.trim() ? { enabled: false, href: undefined } : {}) } } : {}),
+    })),
+  }));
   for (const key of ['items', 'images']) {
     if (Array.isArray(content[key])) content[key] = content[key].map((item) => {
       const next = { ...item };
@@ -49,18 +103,18 @@ const getDefaultSection = (type) => ({
   position: 0,
   is_active: true,
   settings: type === 'product_grid'
-    ? { desktop_columns: 4, mobile_columns: 2, gap: 16, limit: 8, sort: 'newest', show_heading: true }
+    ? { desktop_columns: 4, mobile_columns: 2, gap: 24, limit: 4, sort: 'newest', show_heading: true }
     : type === 'editorial_grid'
       ? { desktop_columns: 2, mobile_columns: 2, gap: 24, aspect_ratio: '16:9', show_heading: true }
       : type === 'masonry_gallery'
-        ? { layout: 'editorial_bento', desktop_columns: 4, mobile_columns: 2, gap: 8, show_heading: true }
-        : { image_position: 'left', background: '#ffffff' },
+        ? { layout: 'freeform', desktop_columns: 2, mobile_columns: 1, gap: 24, show_heading: false }
+        : { presentation: 'full_width_campaign', image_position: 'left', background: '#ffffff' },
   content: type === 'editorial_grid'
     ? { heading: 'SHOP THE COLLECTION', items: [{}, {}] }
     : type === 'image_text'
-      ? { heading: '', description: '', image: { src: '', alt: '' }, cta_label: 'KHÁM PHÁ NGAY' }
+      ? { heading: '', description: '', image: { src: '', alt: '' }, cta_label: 'SHOP COLLECTION' }
       : type === 'masonry_gallery'
-        ? { heading: 'GRITMODE EDITORIAL', images: [] }
+        ? { heading: '', images: [], rows: [{ id: 'editorial-row-1', images: [defaultGalleryImage(0), defaultGalleryImage(1)] }] }
         : { heading: 'NEW ARRIVALS', description: '' },
 });
 
@@ -95,10 +149,31 @@ const getEditorialEditorGridClass = (layout) => {
 };
 
 function Field({ label, value, onChange, ...props }) {
+  const [inputValue, setInputValue] = useState(value ?? '');
+  const isComposingRef = useRef(false);
+
+  useEffect(() => {
+    if (!isComposingRef.current) setInputValue(value ?? '');
+  }, [value]);
+
   return (
     <label className="block space-y-1.5 text-sm font-medium text-neutral-800">
       {label}
-      <input {...props} value={value ?? ''} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-neutral-400" />
+      <input
+        {...props}
+        value={inputValue}
+        onCompositionStart={() => { isComposingRef.current = true; }}
+        onCompositionEnd={(event) => {
+          isComposingRef.current = false;
+          setInputValue(event.currentTarget.value);
+          onChange(event.currentTarget.value);
+        }}
+        onChange={(event) => {
+          setInputValue(event.target.value);
+          if (!isComposingRef.current) onChange(event.target.value);
+        }}
+        className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+      />
     </label>
   );
 }
@@ -119,24 +194,36 @@ function ImagePicker({ image, index, sortIndex, onUpload, onCrop, onRemove, onDr
 }
 
 function SectionPreview({ section, type, device }) {
-  const widthClass = device === 'mobile' ? 'mx-auto max-w-[390px]' : 'w-full';
+  const widthClass = device === 'mobile' ? 'mx-auto max-w-[390px]' : device === 'tablet' ? 'mx-auto max-w-[768px]' : 'w-full';
   const content = section.content || {};
   const items = type === 'editorial_grid' ? (content.items || []).filter((item) => item.src).slice(0, 2) : [];
   const images = (content.images || []).filter((image) => image.src);
+  const rows = Array.isArray(content.rows) && content.rows.length ? content.rows : (images.length ? [{ id: 'preview-row', images: images.slice(0, 2) }] : []);
   return (
     <div className={`overflow-hidden border border-neutral-200 bg-white text-neutral-950 ${widthClass}`}>
       {type === 'product_grid' ? <div className="p-4 sm:p-6">
         {section.settings.show_heading !== false ? <h3 className="mb-4 text-lg font-bold uppercase tracking-wide">{content.heading || 'NEW ARRIVALS'}</h3> : null}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Array.from({ length: Math.min(section.settings.limit || 4, device === 'mobile' ? 4 : 8) }, (_, index) => <div key={index} className="space-y-2"><div className="aspect-[4/5] bg-neutral-100" /><div className="h-2 w-4/5 bg-neutral-200" /><div className="h-2 w-2/5 bg-neutral-300" /></div>)}</div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${device === 'mobile' ? 2 : device === 'tablet' ? 3 : 4}, minmax(0,1fr))` }}>{Array.from({ length: Math.min(section.settings.limit || 4, device === 'mobile' ? 4 : device === 'tablet' ? 6 : 8) }, (_, index) => <div key={index} className="space-y-2"><div className="aspect-[4/5] bg-neutral-100" /><div className="h-2 w-4/5 bg-neutral-200" /><div className="h-2 w-2/5 bg-neutral-300" /></div>)}</div>
       </div> : null}
       {type === 'editorial_grid' ? <div className="p-4 sm:p-6">
         {section.settings.show_heading !== false ? <h3 className="mb-4 text-lg font-bold uppercase tracking-wide">{content.heading || 'SHOP THE COLLECTION'}</h3> : null}
-        <div className="grid grid-cols-2 gap-2 sm:gap-4">{(items.length ? items : [{ title: 'BABYTEE' }, { title: 'BOXY T-SHIRT' }]).map((item, index) => <div key={index} className="min-w-0"><div className="relative aspect-[4/5] overflow-hidden bg-neutral-100 lg:aspect-video">{item.src ? <Image src={item.src} alt={item.alt || item.title || ''} fill unoptimized className="object-cover" /> : null}</div><p className="mt-2 truncate text-xs font-semibold uppercase">{item.title || 'COLLECTION'}</p><p className="mt-1 text-[10px] uppercase text-neutral-500">{item.cta_label || 'SHOP COLLECTION'}</p></div>)}</div>
+        <div className="grid grid-cols-2 gap-2 sm:gap-4">{(items.length ? items : [{ title: 'BABYTEE' }, { title: 'BOXY T-SHIRT' }]).map((item, index) => <div key={index} className="min-w-0"><div className="relative overflow-hidden bg-neutral-100" style={{ aspectRatio: device === 'mobile' ? '4 / 5' : '16 / 9' }}>{item.src ? <Image src={item.src} alt={item.alt || item.title || ''} fill unoptimized className="object-cover" /> : null}</div><p className="mt-2 truncate text-xs font-semibold uppercase">{item.title || 'COLLECTION'}</p><p className="mt-1 text-[10px] uppercase text-neutral-500">{item.cta_label || 'SHOP COLLECTION'}</p></div>)}</div>
       </div> : null}
-      {type === 'image_text' ? <div className={`grid items-center gap-4 p-4 sm:grid-cols-2 sm:p-6 ${section.settings.image_position === 'right' ? 'sm:[&>div:first-child]:order-2' : ''}`}>
-        <div className="relative aspect-[4/5] bg-neutral-100">{content.image?.src ? <Image src={content.image.src} alt={content.image.alt || ''} fill unoptimized className="object-cover" /> : null}</div><div><h3 className="text-lg font-bold uppercase">{content.heading || 'Câu chuyện thương hiệu'}</h3><p className="mt-2 line-clamp-4 text-xs leading-5 text-neutral-600">{content.description || 'Nội dung giới thiệu sẽ hiển thị ở đây.'}</p>{content.href ? <span className="mt-3 inline-block border-b border-black pb-1 text-[10px] uppercase">{content.cta_label || 'KHÁM PHÁ NGAY'}</span> : null}</div>
+      {type === 'image_text' ? <div className="relative overflow-hidden bg-neutral-200" style={{ aspectRatio: device === 'mobile' ? '4 / 5' : device === 'tablet' ? '4 / 3' : '3 / 2' }}>
+        {content.image?.src ? <Image src={content.image.src} alt={content.image.alt || ''} fill unoptimized className="object-cover" /> : null}
+        {content.href ? <span className="absolute bottom-3 left-3 bg-white px-4 py-2 text-[10px] font-semibold uppercase text-black">{content.cta_label || 'SHOP COLLECTION'}</span> : null}
       </div> : null}
-      {type === 'masonry_gallery' ? <div className="p-4 sm:p-6">{section.settings.show_heading !== false ? <h3 className="mb-4 text-lg font-bold uppercase tracking-wide">{content.heading || 'GRITMODE EDITORIAL'}</h3> : null}<div className={getEditorialGridClass(section.settings.layout)}>{getEditorialGalleryImages(images, section.settings.layout).map((image, index) => <div key={image.src || index} className={`relative min-h-0 overflow-hidden bg-neutral-100 ${getEditorialImageClass(section.settings.layout, index)}`}>{image.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className="object-cover" /> : null}</div>)}</div></div> : null}
+      {type === 'masonry_gallery' ? <div className="space-y-3 p-3 sm:p-4">{rows.map((row, rowIndex) => {
+        const rowImages = (row.images || []).filter((image) => image.src);
+        const getColumns = (layout, fallback) => rowImages.map((image, index) => `${Number(image.layout?.[layout]?.width || (rowImages.length === 2 ? (index === 0 ? fallback : 100 - fallback) : 100 / rowImages.length))}fr`).join(' ');
+        return <div key={row.id || rowIndex} className="homepage-freeform-row grid items-end gap-3" style={{ gridTemplateColumns: device === 'mobile' ? 'minmax(0, 1fr)' : device === 'tablet' ? getColumns('tablet', 40) : getColumns('desktop', 39) }}>{rowImages.map((image, index) => {
+          const desktopRatio = String(image.layout?.desktop?.aspectRatio || (index === 0 ? '3:5' : '3:2')).replace(':', ' / ');
+          const tabletRatio = String(image.layout?.tablet?.aspectRatio || (index === 0 ? '3:5' : '3:2')).replace(':', ' / ');
+          const mobileRatio = String(image.layout?.mobile?.aspectRatio || '4:5').replace(':', ' / ');
+          const aspectRatio = device === 'mobile' ? mobileRatio : device === 'tablet' ? tabletRatio : desktopRatio;
+          return <div key={image.id || `${image.src}-${index}`} className="homepage-freeform-image relative overflow-hidden bg-neutral-100" style={{ aspectRatio }}>{image.src ? <Image src={image.src} alt={image.alt || ''} fill unoptimized className="object-cover" /> : null}</div>;
+        })}</div>;
+      })}</div> : null}
     </div>
   );
 }
@@ -162,19 +249,22 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
     ? getEditorialGalleryImages(section.content.images || [], section.settings.layout)
     : [];
   const galleryExtraImages = galleryEditorImages.slice(editorialLayoutImageCount);
+  const freeformRows = type === 'masonry_gallery' && editorialLayout === 'freeform' ? getFreeformRows(section.content) : [];
+  const incomingSection = initialSection || sections.find((item) => item.type === type) || { ...getDefaultSection(type), position: sections.length };
+  const incomingSectionSnapshot = JSON.stringify(incomingSection);
 
   useEffect(() => {
-    const nextSection = initialSection || sections.find((item) => item.type === type) || { ...getDefaultSection(type), position: sections.length };
-    setSection((current) => JSON.stringify(current) === JSON.stringify(nextSection) ? current : nextSection);
-  }, [initialSection, sections, type]);
+    const nextSection = JSON.parse(incomingSectionSnapshot);
+    setSection((current) => JSON.stringify(current) === incomingSectionSnapshot ? current : nextSection);
+  }, [incomingSectionSnapshot]);
 
   useEffect(() => { onDraftChange?.(section); }, [section, onDraftChange]);
 
   const updateSettings = (key, value) => setSection((current) => ({ ...current, settings: { ...current.settings, [key]: value } }));
   const updateContent = (key, value) => setSection((current) => ({ ...current, content: { ...current.content, [key]: value } }));
 
-  const selectImage = (index, field = 'images') => {
-    targetRef.current = { index, field };
+  const selectImage = (index, field = 'images', rowIndex = null) => {
+    targetRef.current = { index, field, rowIndex };
     fileInputRef.current?.click();
   };
 
@@ -191,11 +281,23 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
     try {
       const uploaded = [];
       for (const file of files) {
-        const result = await uploadBannerImageApi(file, 'lookbook');
+        const result = await uploadBannerImageApi(file, getHomepageImageProfile(section, target));
         uploaded.push({ src: result.url, alt: file.name.replace(/\.[^.]+$/, '') });
       }
       setSection((current) => {
         if (target.field === 'image') return { ...current, content: { ...current.content, image: uploaded[0] } };
+        if (target.field === 'rows') {
+          const rows = getFreeformRows(current.content);
+          const row = rows[target.rowIndex];
+          if (!row) return current;
+          if (target.index === null) {
+            const emptyIndex = row.images.findIndex((image) => !image?.src);
+            if (emptyIndex >= 0) row.images[emptyIndex] = { ...row.images[emptyIndex], ...uploaded[0] };
+            else row.images.push({ ...defaultGalleryImage(row.images.length), ...uploaded[0] });
+          }
+          else row.images[target.index] = { ...(row.images[target.index] || defaultGalleryImage(target.index)), ...uploaded[0] };
+          return { ...current, content: { ...current.content, rows } };
+        }
         const images = [...(current.content[target.field] || [])];
         if (target.index === null && current.type === 'masonry_gallery') {
           const slotImages = images.some((image) => Number.isInteger(image.slot_index))
@@ -248,10 +350,20 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
     ...current,
     content: { ...current.content, images: (current.content.images || []).map((image, imageIndex) => imageIndex === index ? { ...image, [key]: value } : image) },
   }));
-  const openCrop = (image, index, field = 'images') => {
+  const updateFreeformRows = (updater) => setSection((current) => {
+    const rows = typeof updater === 'function' ? updater(getFreeformRows(current.content)) : updater;
+    return { ...current, content: { ...current.content, rows } };
+  });
+  const updateFreeformImage = (rowIndex, imageIndex, key, value) => updateFreeformRows((rows) => rows.map((row, index) => index === rowIndex ? {
+    ...row,
+    images: row.images.map((image, itemIndex) => itemIndex === imageIndex ? { ...image, [key]: value } : image),
+  } : row));
+  const removeFreeformImage = (rowIndex, imageIndex) => updateFreeformRows((rows) => rows.map((row, index) => index === rowIndex ? { ...row, images: row.images.filter((_, itemIndex) => itemIndex !== imageIndex) } : row));
+  const openCrop = (image, index, field = 'images', rowIndex = null) => {
     if (!image?.src) return;
-    targetRef.current = { index, field };
-    setCropEditor({ source: image.src });
+    const target = { index, field, rowIndex };
+    targetRef.current = target;
+    setCropEditor({ source: image.src, profile: getHomepageImageProfile(section, target) });
   };
   const reorderGalleryImages = (fromIndex, toIndex) => setSection((current) => {
     const images = [...(current.content.images || [])];
@@ -327,9 +439,10 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
     if (!target) return;
     setUploading(true);
     try {
-      const uploaded = await uploadBannerImageApi(file, 'lookbook');
+      const uploaded = await uploadBannerImageApi(file, getHomepageImageProfile(section, target));
       if (target.field === 'image') updateContent('image', { ...section.content.image, src: uploaded.url });
       else if (target.field === 'items') updateCard(target.index, 'src', uploaded.url);
+      else if (target.field === 'rows') updateFreeformImage(target.rowIndex, target.index, 'src', uploaded.url);
       else updateImage(target.index, 'src', uploaded.url);
       setCropEditor(null);
     } catch (error) {
@@ -377,16 +490,45 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
             </div>;
           })}</div> : null}
 {activeSettingsTab === 'content' && type === 'image_text' ? <>
-            <Field label="Tiêu đề" value={section.content.heading} onChange={(value) => updateContent('heading', value)} maxLength={200} />
-            <label className="block space-y-1.5 text-sm font-medium">Nội dung<textarea value={section.content.description || ''} onChange={(event) => updateContent('description', event.target.value)} maxLength={2000} rows={4} className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-neutral-400" /></label>
+            <p className="text-sm leading-5 text-neutral-600">Ảnh hiển thị tràn chiều rộng; nút chỉ xuất hiện khi có đường dẫn hợp lệ.</p>
             <ImagePicker image={section.content.image} index={0} uploading={uploading} onUpload={() => selectImage(0, 'image')} onCrop={() => openCrop(section.content.image, 0, 'image')} onRemove={() => updateContent('image', { src: '', alt: '' })} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nhãn nút" value={section.content.cta_label} onChange={(value) => updateContent('cta_label', value)} maxLength={100} />
+              <Field label="Đường dẫn nút" value={section.content.href} onChange={(value) => updateContent('href', value)} placeholder="/collections/signature" />
             </div>
-            <Field label="Đường dẫn nút" value={section.content.href} onChange={(value) => updateContent('href', value)} placeholder="/collections/signature" />
           </> : null}
 
-          {activeSettingsTab === 'content' && type === 'masonry_gallery' ? <>
+          {activeSettingsTab === 'content' && type === 'masonry_gallery' && editorialLayout === 'freeform' ? <>
+            <p className="text-sm text-neutral-500">Tạo từng hàng ảnh, đặt tỉ lệ và chiều rộng riêng. Điện thoại sẽ xếp ảnh theo thứ tự dọc.</p>
+            <div className="space-y-5">
+              {freeformRows.map((row, rowIndex) => <div key={row.id || rowIndex} className="space-y-3 border border-neutral-200 p-3">
+                <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold">Hàng {rowIndex + 1}</h4><div className="flex gap-1">
+                  <Button type="button" size="sm" variant="outline" disabled={rowIndex === 0} onClick={() => updateFreeformRows((rows) => { const next = [...rows]; [next[rowIndex - 1], next[rowIndex]] = [next[rowIndex], next[rowIndex - 1]]; return next; })} aria-label={`Chuyển hàng ${rowIndex + 1} lên`}>↑</Button>
+                  <Button type="button" size="sm" variant="outline" disabled={rowIndex === freeformRows.length - 1} onClick={() => updateFreeformRows((rows) => { const next = [...rows]; [next[rowIndex], next[rowIndex + 1]] = [next[rowIndex + 1], next[rowIndex]]; return next; })} aria-label={`Chuyển hàng ${rowIndex + 1} xuống`}>↓</Button>
+                  <Button type="button" size="sm" variant="outline" disabled={freeformRows.length === 1} onClick={() => updateFreeformRows((rows) => rows.filter((_, index) => index !== rowIndex))}>Xóa hàng</Button>
+                </div></div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {row.images.map((image, imageIndex) => <div key={image.id || `${row.id}-${imageIndex}`} className="min-w-0 space-y-2">
+                    <ImagePicker image={image} index={imageIndex} uploading={uploading} onUpload={() => selectImage(imageIndex, 'rows', rowIndex)} onCrop={() => openCrop(image, imageIndex, 'rows', rowIndex)} onRemove={() => removeFreeformImage(rowIndex, imageIndex)} />
+                    <label className="block space-y-1 text-xs font-medium">Chiều rộng desktop<select value={image.layout?.desktop?.width || (imageIndex === 0 ? 39 : 61)} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, desktop: { ...image.layout?.desktop, width: Number(event.target.value) } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{[[25, '25%'], [33, '33%'], [39, '39%'], [50, '50%'], [61, '61%'], [67, '67%'], [75, '75%'], [100, '100%']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block space-y-1 text-xs font-medium">Tỉ lệ desktop<select value={image.layout?.desktop?.aspectRatio || (imageIndex === 0 ? '3:5' : '3:2')} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, desktop: { ...image.layout?.desktop, aspectRatio: event.target.value } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{['3:5', '3:2', '4:5', '16:9'].map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
+                      <label className="block space-y-1 text-xs font-medium">Tỉ lệ mobile<select value={image.layout?.mobile?.aspectRatio || '4:5'} onChange={(event) => updateFreeformImage(rowIndex, imageIndex, 'layout', { ...image.layout, mobile: { ...image.layout?.mobile, width: 100, aspectRatio: event.target.value } })} className="h-9 w-full border border-neutral-200 bg-white px-2 text-sm">{['4:5', '3:2', '16:9'].map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
+                    </div>
+                    <Field label="Alt ảnh" value={image.alt} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'alt', value)} maxLength={300} />
+                    <Field label="CTA trên ảnh (tùy chọn)" value={image.cta?.label} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'cta', { ...image.cta, enabled: true, label: value })} maxLength={100} />
+                    <Field label="Đường dẫn CTA" value={image.cta?.href} onChange={(value) => updateFreeformImage(rowIndex, imageIndex, 'cta', { ...image.cta, enabled: true, href: value })} placeholder="/collections/signature" />
+                  </div>)}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => selectImage(null, 'rows', rowIndex)}>+ Thêm ảnh vào hàng</Button>
+                </div>
+              </div>)}
+            </div>
+            <Button type="button" variant="outline" onClick={() => updateFreeformRows((rows) => [...rows, { id: `editorial-row-${rows.length + 1}`, images: [defaultGalleryImage(0), defaultGalleryImage(1)] }])}>+ Thêm hàng ảnh</Button>
+          </> : null}
+
+          {activeSettingsTab === 'content' && type === 'masonry_gallery' && editorialLayout !== 'freeform' ? <>
             <p className="text-sm text-neutral-500">Kéo tay nắm để sắp xếp ảnh. Các ảnh được giữ lại khi bạn đổi layout.</p>
             <div className={`grid gap-2 ${getEditorialEditorGridClass(editorialLayout)}`}>
               {galleryEditorImages.slice(0, editorialLayoutImageCount).map((image, index) => <div key={`editorial-slot-${index}`} className={`relative min-h-0 min-w-0 overflow-hidden ${getEditorialPreviewTileClass(editorialLayout, index)}`}>
@@ -407,9 +549,9 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
           {activeSettingsTab === 'layout' && type === 'image_text' ? <label className="block max-w-sm space-y-1.5 text-sm font-medium">Vị trí ảnh<select value={section.settings.image_position || 'left'} onChange={(event) => updateSettings('image_position', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{[['left', 'Trái'], ['right', 'Phải'], ['top', 'Trên'], ['bottom', 'Dưới']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : null}
 {activeSettingsTab === 'layout' && type === 'masonry_gallery' ? <div className="space-y-4"><p className="text-sm font-medium">Layout type</p><div className="grid gap-3 sm:grid-cols-2">{EDITORIAL_GALLERY_LAYOUTS.map((layout) => {
             const selected = normalizeEditorialLayout(section.settings.layout) === layout.id;
-            const columns = layout.id === 'editorial_bento' ? 'grid-cols-4' : 'grid-cols-3';
+            const columns = layout.id === 'freeform' ? 'grid-cols-2' : layout.id === 'editorial_bento' ? 'grid-cols-4' : 'grid-cols-3';
             return <button key={layout.id} type="button" aria-pressed={selected} onClick={() => updateSettings('layout', layout.id)} className={`rounded-lg border p-3 text-left transition hover:border-neutral-500 ${selected ? 'border-neutral-950 bg-neutral-50 ring-1 ring-neutral-950' : 'border-neutral-200 bg-white'}`}>
-              <span className={`mb-2 grid h-28 ${columns} grid-rows-2 gap-1 overflow-hidden bg-neutral-950 p-1`}>{Array.from({ length: layout.imageCount }, (_, index) => <span key={index} className={`${index % 2 ? 'bg-neutral-400' : 'bg-neutral-500'} ${getEditorialPreviewTileClass(layout.id, index)}`} />)}</span>
+              <span className={`mb-2 grid h-28 ${columns} grid-rows-2 gap-1 overflow-hidden bg-neutral-950 p-1`}>{Array.from({ length: layout.imageCount }, (_, index) => <span key={index} className={`${index % 2 ? 'bg-neutral-400' : 'bg-neutral-500'} ${layout.id === 'freeform' && index === 0 ? 'row-span-2' : getEditorialPreviewTileClass(layout.id, index)}`} />)}</span>
               <span className="block text-sm font-semibold">{layout.label}</span>
               <span className="mt-1 block text-xs text-neutral-500">{layout.imageCount} ảnh · giữ nguyên ảnh hiện có</span>
             </button>;
@@ -425,10 +567,10 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
 
       <div className="flex justify-end border-t border-neutral-200 pt-5"><Button type="button" onClick={save} disabled={uploading || saveMutation.isPending}>{saveMutation.isPending ? 'Đang lưu…' : 'Lưu và cập nhật trang chủ'}</Button></div>
       {showPreview ? <div className="space-y-3 border-t border-neutral-200 pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Xem thử trên trang chủ</h3><p className="text-xs text-neutral-500">Preview thay đổi ngay khi bạn chỉnh nội dung.</p></div><div className="flex gap-2"><Button type="button" size="sm" variant={previewDevice === 'desktop' ? 'default' : 'outline'} onClick={() => setPreviewDevice('desktop')}>Máy tính</Button><Button type="button" size="sm" variant={previewDevice === 'mobile' ? 'default' : 'outline'} onClick={() => setPreviewDevice('mobile')}>Điện thoại</Button></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Xem thử trên trang chủ</h3><p className="text-xs text-neutral-500">Preview thay đổi ngay khi bạn chỉnh nội dung.</p></div><div className="flex gap-2"><Button type="button" size="sm" variant={previewDevice === 'desktop' ? 'default' : 'outline'} onClick={() => setPreviewDevice('desktop')}>Máy tính</Button><Button type="button" size="sm" variant={previewDevice === 'tablet' ? 'default' : 'outline'} onClick={() => setPreviewDevice('tablet')}>Tablet</Button><Button type="button" size="sm" variant={previewDevice === 'mobile' ? 'default' : 'outline'} onClick={() => setPreviewDevice('mobile')}>Điện thoại</Button></div></div>
         <SectionPreview section={section} type={type} device={previewDevice} />
       </div> : null}
-      {cropEditor ? <ImageCropModal source={cropEditor.source} profile="lookbook" title="Crop ảnh Homepage" saveLabel="Lưu ảnh đã crop" cancelLabel="Hủy" onCancel={() => setCropEditor(null)} onSave={handleCropSave} /> : null}
+      {cropEditor ? <ImageCropModal source={cropEditor.source} profile={cropEditor.profile} title="Crop ảnh Homepage" saveLabel="Lưu ảnh đã crop" cancelLabel="Hủy" onCancel={() => setCropEditor(null)} onSave={handleCropSave} /> : null}
     </section>
   );
 }

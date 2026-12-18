@@ -29,7 +29,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="vi" className="font-sans">
+    <html lang="vi" className="font-sans" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

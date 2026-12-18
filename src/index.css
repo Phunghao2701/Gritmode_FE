@@ -384,3 +384,40 @@ html.lenis body {
 .admin-motion-gallery-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
 }
+/* Final homepage editorial image rows */
+.homepage-freeform-row > * {
+  min-width: 0;
+}
+
+.homepage-freeform-row {
+  grid-template-columns: var(--desktop-template-columns, 39fr 61fr);
+}
+
+.homepage-freeform-row.homepage-freeform-row-full-bleed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.homepage-freeform-image {
+  aspect-ratio: var(--desktop-aspect-ratio, 4 / 5);
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .homepage-freeform-row {
+    grid-template-columns: var(--tablet-template-columns, var(--desktop-template-columns, 39fr 61fr));
+  }
+
+  .homepage-freeform-image {
+    aspect-ratio: var(--tablet-aspect-ratio, var(--desktop-aspect-ratio, 4 / 5));
+  }
+}
+
+@media (max-width: 767px) {
+  .homepage-freeform-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .homepage-freeform-image {
+    aspect-ratio: var(--mobile-aspect-ratio, 4 / 5);
+  }
+}

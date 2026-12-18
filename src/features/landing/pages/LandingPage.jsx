@@ -1,12 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ProductCard from '../../products/components/ProductCard';
 import { useProducts } from '../../products/hooks/useProducts';
-import { useCollections } from '../../collections/hooks/useCollection';
-import { useBanners } from '../hooks/useBanners';
 import { usePublicHomepageSections } from '../../admin/hooks/useHomepageSections';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -18,34 +16,20 @@ import {
   CarouselPrevious,
 } from '@/components/ui/carousel';
 import { Skeleton } from '@/components/ui/skeleton';
-import SectionHeading from '../components/SectionHeading';
 import {
   getProductImageSrcSet,
   getSizedProductImageUrl,
 } from '../../products/utils/product.utils';
 import { preloadProductGalleryImage } from '../../products/utils/product-image-preloader';
-import {
-  getEditorialGalleryImages,
-  getEditorialGridClass,
-  getEditorialImageClass,
-} from '@/shared/utils/homepageEditorialLayouts';
 import { normalizeHeroOverlayOpacity } from '@/shared/utils/homepageHero';
 
 const HERO_IMAGE_WIDTHS = [640, 750, 828, 1080, 1280, 1440, 1920];
+const DEFAULT_HERO_CTA_HREF = '/products?sort=newest';
+const DEFAULT_HERO_CTA_LABEL = 'KHÁM PHÁ NGAY';
 const PRODUCT_COLUMN_CLASSES = {
   2: 'basis-1/2 md:basis-1/2 lg:basis-1/2',
   3: 'basis-1/2 md:basis-1/3 lg:basis-1/3',
   4: 'basis-1/2 md:basis-1/3 lg:basis-1/4',
-};
-const MOTION_DESKTOP_COLUMN_CLASSES = {
-  3: 'lg:basis-1/3',
-  4: 'lg:basis-1/4',
-  5: 'lg:basis-1/5',
-};
-const EDITORIAL_RATIO_CLASSES = {
-  '16:9': 'aspect-[4/5] lg:aspect-video',
-  '4:5': 'aspect-[4/5]',
-  '2:3': 'aspect-[2/3]',
 };
 const sectionOrder = (section, fallback) => Number.isFinite(Number(section?.position)) ? Number(section.position) : fallback;
 
@@ -57,8 +41,6 @@ export default function LandingPage() {
   const mobileTouchStartRef = useRef(null);
   const mobileHeroSwipedRef = useRef(false);
   const [loadedHeroIndexes, setLoadedHeroIndexes] = useState([0]);
-  const [motionCarouselApi, setMotionCarouselApi] = useState(null);
-  const [motionProgress, setMotionProgress] = useState(0);
 
   const handleCarouselPointerMove = (event) => {
     if (event.pointerType === 'touch' || !swipeCueRef.current) return;
@@ -73,31 +55,35 @@ export default function LandingPage() {
     if (swipeCueRef.current) swipeCueRef.current.style.opacity = '0';
   };
 
-  const { data: heroData, isError: isHeroError, refetch: refetchHero } = useBanners();
   const { data: homepageSections = [] } = usePublicHomepageSections();
-  const { collections: liveCollections = [] } = useCollections();
   const homepageHero = homepageSections.find((section) => section.type === 'hero_banner');
-  const portraitSectionEntry = homepageSections.find((section) => section.type === 'portrait_carousel');
-  const portraitSection = portraitSectionEntry?.is_active === false ? null : portraitSectionEntry;
-  const editorialSectionEntry = homepageSections.find((section) => section.type === 'editorial_grid');
-  const editorialSection = editorialSectionEntry?.is_active === false ? null : editorialSectionEntry;
   const productGridEntry = homepageSections.find((section) => section.type === 'product_grid');
   const productGrid = productGridEntry?.is_active === false ? null : productGridEntry;
   const imageTextEntry = homepageSections.find((section) => section.type === 'image_text');
   const imageTextSection = imageTextEntry?.is_active === false ? null : imageTextEntry;
   const masonryEntry = homepageSections.find((section) => section.type === 'masonry_gallery');
   const masonrySection = masonryEntry?.is_active === false ? null : masonryEntry;
+  const campaignImage = imageTextSection?.content?.image?.src ? imageTextSection.content.image : null;
+  const configuredGalleryRows = Array.isArray(masonrySection?.content?.rows)
+    ? masonrySection.content.rows
+    : null;
+  const freeformGalleryRows = configuredGalleryRows?.some((row) => row.images?.some((image) => image?.src))
+    ? configuredGalleryRows.map((row) => ({ ...row, images: (row.images || []).filter((image) => image?.src && image.src !== campaignImage?.src) })).filter((row) => row.images.length)
+    : (() => {
+      const images = (masonrySection?.content?.images || []).filter((image) => image?.src && image.src !== campaignImage?.src).slice(0, 2);
+      return images.length ? [{ id: 'editorial-default-row', images }] : [];
+    })();
   const heroContent = homepageHero?.content || {};
   const heroSettings = homepageHero ? {
     title: heroContent.heading,
     subtitle: heroContent.subtitle,
     description: heroContent.description,
-  } : (heroData?.settings || {});
+  } : {};
   const heroMediaMode = homepageHero ? (heroContent.media_mode || 'images') : 'images';
   const heroMediaUrl = heroContent.media_url || '';
   const heroAutoplay = homepageHero ? homepageHero.settings?.autoplay === true : true;
   const heroOverlayOpacity = normalizeHeroOverlayOpacity(homepageHero?.settings);
-  const heroAlignment = homepageHero?.settings?.text_alignment || 'center';
+  const heroAlignment = homepageHero?.settings?.text_alignment || 'left';
   const heroImageCount = homepageHero
     ? Math.min(4, Math.max(1, Number(homepageHero.settings?.image_count) || heroContent.images?.length || 1))
     : undefined;
@@ -105,7 +91,7 @@ export default function LandingPage() {
   const productSettings = productGrid?.settings || {};
   const { products, isLoadingProducts: isLoading, isError: isProductsError, refetch: refetchProducts } = useProducts({
     sort: productSettings.sort || 'newest',
-    limit: productSettings.limit || 10,
+    limit: productSettings.limit || 4,
     ...(productSettings.category_id ? { categoryId: productSettings.category_id } : {}),
     ...(productSettings.collection_id ? { collectionId: productSettings.collection_id } : {}),
     include_total: false,
@@ -126,97 +112,24 @@ export default function LandingPage() {
     });
   }, [products]);
 
-  const heroSlides = useMemo(() => {
+  const heroSlides = (() => {
     if (homepageHero) {
       if (homepageHero.is_active === false || heroMediaMode !== 'images') return [];
       return (heroContent.images || []).slice(0, heroImageCount).filter((image) => image?.src).map((image, index) => ({
         id: image.id || image.banner_id || index,
         image: image.src,
-        href: image.href || heroContent.href || '',
+        href: image.href || heroContent.href || DEFAULT_HERO_CTA_HREF,
       }));
     }
-    const uploadedSlides = (heroData?.slides || []).filter((b) => b.is_active !== false);
-    return uploadedSlides.map((b) => ({
-      id: b.banner_id,
-      image: b.image_url,
-      href: b.link_url || '',
-    }));
-  }, [heroData?.slides, homepageHero, heroContent.images, heroContent.href, heroImageCount, heroMediaMode]);
-  const isHeroSlideshow = heroSlides.length > 1 && heroAutoplay;
-  const motionImages = useMemo(() => {
-    const configuredImages = portraitSection?.content?.images;
-    if (!Array.isArray(configuredImages)) return [];
-    return configuredImages.flatMap((image, index) => {
-      const src = typeof image === 'string' ? image : image?.src;
-      return src ? [{
-        id: image?.id || `motion-${index}`,
-        src,
-        alt: image?.alt || 'Gritmode in motion',
-      }] : [];
-    });
-  }, [portraitSection]);
-
-  // Hook dependencies are evaluated during render, so keep this after motionImages.
-  useEffect(() => {
-    if (!motionCarouselApi || motionImages.length === 0) return undefined;
-
-    const updateMotionProgress = () => {
-      const progress = motionCarouselApi.canScrollNext()
-        ? motionCarouselApi.scrollProgress()
-        : 1;
-      setMotionProgress(Math.max(0, Math.min(1, progress)));
-    };
-
-    updateMotionProgress();
-    motionCarouselApi.on('scroll', updateMotionProgress);
-    motionCarouselApi.on('reInit', updateMotionProgress);
-
-    return () => {
-      motionCarouselApi.off('scroll', updateMotionProgress);
-      motionCarouselApi.off('reInit', updateMotionProgress);
-    };
-  }, [motionCarouselApi, motionImages.length]);
-
-  const editorialImages = useMemo(() => {
-    if (!editorialSection) return [];
-    const configuredItems = editorialSection?.content?.items;
-    if (Array.isArray(configuredItems) && configuredItems.length > 0) {
-      return configuredItems.flatMap((item, index) => {
-        const collection = item?.collection_id
-          ? liveCollections.find((candidate) => String(candidate.collection_id || candidate.id) === String(item.collection_id))
-          : null;
-        if (item?.collection_id && !collection) return [];
-        const src = collection?.image_collection || item?.src || item?.url_product_image;
-        return src ? [{
-          id: collection?.collection_id || item.id || `editorial-item-${index}`,
-          src,
-          alt: collection?.name_collection || item.alt || item.title || '',
-          href: collection ? `/collections?collection_id=${collection.collection_id}` : item.href || null,
-          heading: collection?.name_collection || item.title || '',
-          ctaLabel: item.cta_label || 'SHOP COLLECTION',
-        }] : [];
-      }).slice(0, 2);
-    }
-
-    const configuredImages = editorialSection?.content?.images;
-    if (Array.isArray(configuredImages) && configuredImages.length > 0) {
-      return configuredImages.flatMap((image, index) => {
-        const src = typeof image === 'string' ? image : image?.src || image?.url_product_image;
-        return src ? [{
-          id: image?.id || `editorial-${index}`,
-          src,
-          alt: image?.alt || 'Gritmode streetwear editorial',
-          href: image?.href || null,
-          heading: image?.heading || image?.title || 'Gritmode',
-          ctaLabel: image?.cta_label || 'SHOP COLLECTION',
-        }] : [];
-      }).slice(0, 2);
-    }
     return [];
-  }, [editorialSection, liveCollections]);
-
+  })();
+  const hasHeroMedia = Boolean(homepageHero && homepageHero.is_active !== false && (
+    (heroMediaMode === 'images' && heroSlides.length > 0)
+    || (heroMediaMode !== 'images' && heroMediaUrl)
+  ));
+  const isHeroSlideshow = heroSlides.length > 1 && heroAutoplay;
   const handleHeroClick = () => {
-    const href = heroSlides[activeHeroIndex]?.href || heroContent.href || '/products?sort=newest';
+    const href = heroSlides[activeHeroIndex]?.href || heroContent.href || DEFAULT_HERO_CTA_HREF;
     if (/^https?:\/\//i.test(href)) {
       window.location.assign(href);
       return;
@@ -255,11 +168,11 @@ export default function LandingPage() {
   }, [heroSlides.length, heroAutoplay]);
 
   return (
-    <div className={`flex flex-col ${homepageHero?.is_active === false ? '' : '-mt-14 md:-mt-[72px] lg:-mt-20'}`}>
+    <div className={`flex flex-col ${hasHeroMedia ? '-mt-14 md:-mt-[72px] lg:-mt-20' : ''}`}>
       
       {/* 1. Cinematic Streetwear Hero Banner */}
-      {homepageHero?.is_active === false ? null : (
-      <section data-home-hero style={{ order: 0 }} className="relative min-h-[75vh] w-full overflow-hidden bg-black text-white select-none sm:min-h-[92vh]">
+      {hasHeroMedia ? (
+      <section data-home-hero style={{ order: 0 }} className="relative aspect-[3/4] w-full overflow-hidden bg-black text-white select-none md:aspect-[4/3] lg:aspect-[16/9]">
         <div
           onClick={() => {
             if (mobileHeroSwipedRef.current) {
@@ -268,19 +181,11 @@ export default function LandingPage() {
             }
             handleHeroClick();
           }}
-          className="group absolute inset-0 flex cursor-pointer flex-col justify-end overflow-hidden p-4 sm:p-6 lg:p-14"
+          className="group absolute inset-0 flex cursor-pointer flex-col justify-center overflow-hidden p-4 sm:p-6 lg:p-14 lg:pt-40"
         >
-          {isHeroError ? (
-            <div className="absolute inset-0 flex items-center justify-center bg-neutral-950 p-6">
-              <Alert variant="destructive" className="max-w-md border-white/20 bg-black/40 text-white">
-                <AlertTitle>Không tải được banner</AlertTitle>
-                <AlertDescription className="text-white/70">Kết nối đang gặp sự cố. Hãy thử tải lại.</AlertDescription>
-                <Button variant="outline" size="sm" onClick={refetchHero} className="mt-5">Thử lại</Button>
-              </Alert>
-            </div>
-          ) : homepageHero?.is_active !== false && heroMediaMode === 'video' && heroMediaUrl ? (
+          {heroMediaMode === 'video' && heroMediaUrl ? (
             <video src={heroMediaUrl} muted autoPlay={heroAutoplay} loop playsInline className="absolute inset-0 size-full object-cover" />
-          ) : homepageHero?.is_active !== false && heroMediaMode === 'gif' && heroMediaUrl ? (
+          ) : heroMediaMode === 'gif' && heroMediaUrl ? (
             <img src={heroMediaUrl} alt={heroSettings?.title || 'Gritmode campaign'} className="absolute inset-0 size-full object-cover" />
           ) : heroSlides.length > 0 ? (
             <>
@@ -373,46 +278,31 @@ export default function LandingPage() {
                 })}
               </div>
             </>
-          ) : homepageHero?.is_active === false ? (
-            <div className="absolute inset-0 bg-neutral-950" />
-          ) : (
-            <div className="absolute inset-0 bg-neutral-950">
-              {/* Subtle streetwear ambient gradient & grid background */}
-              <div className="absolute inset-0 bg-gradient-to-b from-neutral-900/60 via-neutral-950 to-black" />
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-10%,rgba(120,119,198,0.12),rgba(255,255,255,0))]" />
-              <div className="absolute inset-0 bg-[linear-gradient(to_right,#262626_1px,transparent_1px),linear-gradient(to_bottom,#262626_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-20" />
-            </div>
-          )}
+          ) : null}
           <div style={{ opacity: heroOverlayOpacity }} className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/30 pointer-events-none z-10" />
 
 
           
-          <div className={`relative z-20 mx-auto mb-6 flex max-w-2xl flex-col space-y-3 px-2 lg:space-y-4 ${heroAlignment === 'left' ? 'items-start text-left' : heroAlignment === 'right' ? 'items-end text-right' : 'items-center text-center'}`}>
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-white/80 border-b border-white/30 pb-1">
-              {heroSettings?.subtitle || 'SEASON DROP 2026'}
-            </span>
-            <h2 className="font-sans text-4xl font-black uppercase tracking-widest drop-shadow-2xl md:text-5xl lg:text-6xl">
-              {heroSettings?.title || 'GRITMODE SIGNATURE'}
-            </h2>
-            <p className="max-w-lg text-xs font-[550] uppercase leading-relaxed tracking-widest text-neutral-300 md:text-sm">
-              {heroSettings?.description || 'Thời trang đường phố Việt Nam định hình phong cách độc bản, tự do và đậm chất bụi bặm.'}
-            </p>
-            <div className="pt-3">
+          <div className={`relative z-20 flex max-w-2xl flex-col space-y-3 px-2 lg:space-y-4 ${heroAlignment === 'left' ? 'mr-auto items-start text-left' : heroAlignment === 'right' ? 'ml-auto items-end text-right' : 'mx-auto items-center text-center'}`}>
+            {heroSettings?.subtitle ? <span className="border-b border-white/30 pb-1 text-[10px] font-black uppercase tracking-[0.25em] text-white/80 sm:text-xs">{heroSettings.subtitle}</span> : null}
+            {heroSettings?.title ? <h2 className="font-sans text-4xl font-black uppercase tracking-widest drop-shadow-2xl md:text-5xl lg:text-6xl">{heroSettings.title}</h2> : null}
+            {heroSettings?.description ? <p className="max-w-lg text-xs font-[550] uppercase leading-relaxed tracking-widest text-neutral-300 md:text-sm">{heroSettings.description}</p> : null}
+            {(heroContent.cta_label || DEFAULT_HERO_CTA_LABEL) ? <div className="pt-3">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleHeroClick();
                 }}
-                className="px-7 sm:px-8 py-3 sm:py-3.5 rounded-full border-2 border-white bg-white text-black text-xs font-[550] uppercase tracking-widest hover:bg-transparent hover:text-white transition-all duration-300 shadow-2xl cursor-pointer"
+                className="px-5 sm:px-8 py-3 sm:py-3.5 border border-white bg-white text-black text-[10px] font-semibold uppercase tracking-widest hover:bg-transparent hover:text-white transition-colors duration-300 shadow-2xl cursor-pointer"
               >
-                {heroContent.cta_label || 'KHÁM PHÁ NGAY'}
+                {heroContent.cta_label || DEFAULT_HERO_CTA_LABEL}
               </button>
-            </div>
+            </div> : null}
           </div>
 
           {heroSlides.length > 1 && (
-            <div className={`relative z-20 mt-4 flex justify-center gap-2 ${isHeroSlideshow ? '' : 'md:hidden'}`} aria-label="Chọn ảnh giới thiệu">
+            <div className={`absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 justify-center gap-2 md:bottom-8 ${isHeroSlideshow ? '' : 'md:hidden'}`} aria-label="Chọn ảnh giới thiệu">
               {heroSlides.map((slide, index) => (
                 <Button
                   key={slide.id || index}
@@ -434,25 +324,18 @@ export default function LandingPage() {
           )}
         </div>
       </section>
-      )}
+      ) : null}
 
 
       {/* 3. New Arrivals Catalog Section */}
-      {productGrid ? <section style={{ order: sectionOrder(productGridEntry, 1) }} className="mx-auto w-full max-w-[1920px] px-4 pt-6 pb-8 md:px-6 lg:px-8 lg:pt-8 lg:pb-14">
+      {productGrid ? <section style={{ order: sectionOrder(productGridEntry, 1) }} className="mx-auto w-full px-4 pt-8 pb-8 md:px-6 md:pt-12 md:pb-12 lg:w-[90%] lg:max-w-[1920px] lg:px-0 lg:pt-16 lg:pb-20">
         
-        {productGrid?.settings?.show_heading !== false ? <SectionHeading
-          size="new-arrivals"
-          action={(
-            <Link
-              href="/products"
-              className="whitespace-nowrap border-b-2 border-black py-1 text-xs font-[550] uppercase text-black transition-all hover:text-neutral-500 dark:border-white dark:text-white sm:text-sm"
-            >
-              VIEW ALL
-            </Link>
-          )}
-        >
-          {productGrid?.content?.heading || 'New Arrivals'}
-        </SectionHeading> : null}
+        {productGrid?.settings?.show_heading !== false ? <div className="relative mb-5 flex min-h-7 items-center justify-center md:mb-6 lg:mb-10">
+          <h2 className="m-0 text-center font-sans text-lg font-medium uppercase tracking-[0.2em] text-black md:text-xl lg:text-2xl">{productGrid?.content?.heading || 'NEW ARRIVALS'}</h2>
+          <Link href="/products" className="absolute right-0 inline-flex min-h-11 items-center gap-1 text-[10px] font-medium uppercase tracking-[0.08em] text-black underline underline-offset-4 transition-colors hover:text-neutral-500 sm:text-xs">
+            VIEW ALL
+          </Link>
+        </div> : null}
         {productGrid?.content?.description ? <p className="-mt-3 mb-4 max-w-2xl text-sm text-neutral-600">{productGrid.content.description}</p> : null}
 
         {/* 5-Column Product Grid or Empty State */}
@@ -463,7 +346,7 @@ export default function LandingPage() {
             tabIndex={0}
             className="w-full"
           >
-            <CarouselContent className="-ml-2 md:-ml-3 lg:-ml-4" style={{ touchAction: 'pan-y pinch-zoom' }}>
+            <CarouselContent className="-ml-2 md:-ml-4 lg:-ml-6" style={{ touchAction: 'pan-y pinch-zoom' }}>
               {Array.from({ length: 10 }, (_, index) => index + 1).map((n) => (
                 <CarouselItem key={n} className={`${PRODUCT_COLUMN_CLASSES[productSettings.desktop_columns] || PRODUCT_COLUMN_CLASSES[4]} space-y-3 pl-2 md:pl-3 lg:pl-4`}>
                   <div className="min-w-0">
@@ -504,7 +387,7 @@ export default function LandingPage() {
               {products.map((product) => (
                 <CarouselItem
                   key={product.id || product.product_id}
-                  className={`${PRODUCT_COLUMN_CLASSES[productSettings.desktop_columns] || PRODUCT_COLUMN_CLASSES[4]} pl-2 md:pl-3 lg:pl-4`}
+                  className={`${PRODUCT_COLUMN_CLASSES[productSettings.desktop_columns] || PRODUCT_COLUMN_CLASSES[4]} pl-2 md:pl-4 lg:pl-6`}
                 >
                   <ProductCard product={product} presentation="new-arrivals" />
                 </CarouselItem>
@@ -532,136 +415,49 @@ export default function LandingPage() {
 
       </section> : null}
 
-      {portraitSectionEntry?.is_active !== false && motionImages.length > 0 && (
-        <section style={{ order: sectionOrder(portraitSectionEntry, 2) }} className="bg-[#080808] pt-6 pb-6 text-white lg:pt-7 lg:pb-8">
-          <div className="mx-auto w-full max-w-[1920px] px-4 md:px-6 lg:px-8">
-            <Carousel
-              opts={{ align: 'start', dragFree: true }}
-              setApi={setMotionCarouselApi}
-              aria-label="Gritmode in Motion lookbook"
-              className="group"
-            >
-              {portraitSection?.settings?.show_heading !== false ? <SectionHeading
-                variant="inverse"
-                size="motion"
-                action={(
-                  <div className="flex items-center gap-2">
-                    <CarouselPrevious
-                      aria-label="Previous lookbook images"
-                      variant="outline"
-                      className="static size-7 translate-y-0 border-white/40 bg-transparent text-white hover:bg-white hover:text-black disabled:opacity-30 lg:size-9"
-                    />
-                    <CarouselNext
-                      aria-label="Next lookbook images"
-                      variant="outline"
-                      className="static size-7 translate-y-0 border-white/40 bg-transparent text-white hover:bg-white hover:text-black disabled:opacity-30 lg:size-9"
-                    />
-                  </div>
-                )}
+      {campaignImage?.src ? <section style={{ order: sectionOrder(imageTextEntry, 2) }} className="relative left-1/2 aspect-[4/5] w-screen max-w-none shrink-0 -translate-x-1/2 overflow-hidden bg-neutral-100 md:aspect-[4/3] lg:aspect-[3/2]">
+        <img
+          src={getSizedProductImageUrl(campaignImage.src, 1920)}
+          alt={campaignImage.alt || 'Gritmode campaign'}
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 size-full object-cover"
+          style={{ objectPosition: campaignImage.focal_point || 'center' }}
+        />
+        {imageTextSection?.content?.href ? <Link
+          href={imageTextSection.content.href}
+          className="absolute bottom-5 left-4 z-10 inline-flex min-h-11 items-center justify-center bg-white px-6 text-[10px] font-semibold uppercase tracking-[0.14em] text-black transition-colors hover:bg-neutral-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:bottom-8 md:left-8 lg:bottom-16 lg:left-16"
+        >{imageTextSection.content.cta_label || 'SHOP COLLECTION'}</Link> : null}
+      </section> : null}
+
+      {freeformGalleryRows.length ? (
+        <section style={{ order: sectionOrder(masonryEntry, 3) }} className="w-full bg-white px-4 pt-8 pb-6 text-black md:px-4 md:pt-12 md:pb-8 lg:pt-16 lg:pb-12">
+          <div className="mx-auto flex w-full max-w-none flex-col gap-6 lg:gap-8">
+            {freeformGalleryRows.map((row, rowIndex) => {
+              const fullBleed = row.images.length === 1;
+              return <div
+                key={row.id || `editorial-row-${rowIndex}`}
+                className={`homepage-freeform-row grid min-w-0 items-end gap-3 md:gap-4 lg:gap-6 ${fullBleed ? 'homepage-freeform-row-full-bleed relative left-1/2 w-screen max-w-none shrink-0 -translate-x-1/2' : ''}`}
+                style={{
+                  gridTemplateColumns: fullBleed ? 'minmax(0, 1fr)' : undefined,
+                  '--desktop-template-columns': row.images.map((image, imageIndex) => `${Number(image.layout?.desktop?.width || (imageIndex === 0 && row.images.length === 2 ? 39 : 61))}fr`).join(' '),
+                  '--tablet-template-columns': row.images.map((image, imageIndex) => `${Number(image.layout?.tablet?.width || (imageIndex === 0 && row.images.length === 2 ? 40 : image.layout?.desktop?.width || 60))}fr`).join(' '),
+                }}
               >
-                {portraitSection?.content?.heading || 'GRITMODE IN MOTION'}
-              </SectionHeading> : null}
-              {portraitSection?.content?.subheading ? <p className="-mt-2 mb-3 text-[10px] uppercase tracking-[0.16em] text-neutral-400 lg:text-xs">{portraitSection.content.subheading}</p> : null}
-              <CarouselContent className="-ml-1 md:-ml-[6px] lg:-ml-2" style={{ touchAction: 'pan-y pinch-zoom' }}>
-                {motionImages.map((image) => {
-                  return (
-                    <CarouselItem key={image.id} className={`${portraitSection?.settings?.mobile_columns >= 2 ? 'basis-1/2' : 'basis-2/3'} pl-1 md:basis-1/2 md:pl-[6px] ${MOTION_DESKTOP_COLUMN_CLASSES[portraitSection?.settings?.desktop_columns] || MOTION_DESKTOP_COLUMN_CLASSES[4]} lg:pl-2`}>
-                      <div className="overflow-hidden bg-neutral-900">
-                        <img
-                          src={getSizedProductImageUrl(image.src, 640)}
-                          alt={image.alt}
-                          loading="lazy"
-                          decoding="async"
-                          className="aspect-[2/3] w-full object-cover transition-transform duration-500 hover:scale-[1.02]"
-                        />
-                      </div>
-                    </CarouselItem>
-                  );
+                {row.images.map((image, imageIndex) => {
+                  const desktopRatio = String(image.layout?.desktop?.aspectRatio || (row.images.length === 2 ? (imageIndex === 0 ? '3:5' : '3:2') : '4:5')).replace(':', ' / ');
+                  const tabletRatio = String(image.layout?.tablet?.aspectRatio || (row.images.length === 2 ? (imageIndex === 0 ? '3:5' : '3:2') : desktopRatio.replace(' / ', ':'))).replace(':', ' / ');
+                  const mobileRatio = String(image.layout?.mobile?.aspectRatio || '4:5').replace(':', ' / ');
+                  const imageContent = <span className="homepage-freeform-image relative block w-full overflow-hidden bg-neutral-100" style={{ '--desktop-aspect-ratio': desktopRatio, '--tablet-aspect-ratio': tabletRatio, '--mobile-aspect-ratio': mobileRatio }}>
+                    <img src={getSizedProductImageUrl(image.src, 1600)} alt={image.alt || 'Gritmode editorial'} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.02]" style={{ objectPosition: image.focal_point || 'center' }} />
+                    {image.cta?.enabled && image.cta.href ? <span className="absolute bottom-4 left-4 bg-white px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-black md:bottom-6 md:left-6 lg:bottom-8 lg:left-8">{image.cta.label || 'KHÁM PHÁ NGAY'}</span> : null}
+                  </span>;
+                  return image.cta?.enabled && image.cta.href
+                    ? <Link key={image.id || `${image.src}-${imageIndex}`} href={image.cta.href} aria-label={image.cta.label || 'Khám phá bộ sưu tập'} className="group block min-w-0 overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">{imageContent}</Link>
+                    : <div key={image.id || `${image.src}-${imageIndex}`} className="group block min-w-0 overflow-hidden">{imageContent}</div>;
                 })}
-              </CarouselContent>
-            </Carousel>
-            {portraitSection?.settings?.show_progress !== false ? <div
-              className="mt-3 h-0.5 w-full bg-[#444] lg:mt-4"
-              role="progressbar"
-              aria-label="Lookbook scroll progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(motionProgress * 100)}
-            >
-              <div className="h-full bg-white transition-[width] duration-150" style={{ width: `${motionProgress * 100}%` }} />
-            </div> : null}
-          </div>
-        </section>
-      )}
-
-      {editorialImages.length > 0 && (
-        <section style={{ order: sectionOrder(editorialSectionEntry, 3) }} className="w-full bg-white px-4 pt-6 pb-8 text-black md:px-6 lg:px-8 lg:pt-8 lg:pb-12">
-          <div className="mx-auto w-full max-w-[1920px]">
-            {editorialSection?.settings?.show_heading !== false ? <SectionHeading size="collection">{editorialSection?.content?.heading || 'SHOP THE COLLECTION'}</SectionHeading> : null}
-            <div className="grid grid-cols-2 gap-2 lg:gap-6">
-              {editorialImages.map((image) => (
-                <article key={image.id} className="group relative min-w-0 bg-white">
-                  {image.href ? (
-                    <div className="overflow-hidden bg-neutral-100">
-                      <img
-                        src={getSizedProductImageUrl(image.src, 960)}
-                        alt={image.alt}
-                        loading="lazy"
-                        decoding="async"
-                        className={`w-full object-cover transition-transform duration-500 group-hover:scale-[1.02] ${EDITORIAL_RATIO_CLASSES[editorialSection?.settings?.aspect_ratio || '16:9']}`}
-                      />
-                    </div>
-                  ) : (
-                    <div className="overflow-hidden bg-neutral-100">
-                      <img
-                        src={getSizedProductImageUrl(image.src, 960)}
-                        alt={image.alt}
-                        loading="lazy"
-                        decoding="async"
-                        className={`w-full object-cover ${EDITORIAL_RATIO_CLASSES[editorialSection?.settings?.aspect_ratio || '16:9']}`}
-                      />
-                    </div>
-                  )}
-                  <div className="pt-2 text-left lg:pt-3">
-                    <h3 className="truncate text-sm font-semibold uppercase tracking-wide lg:text-lg">{image.heading}</h3>
-                    {image.href && (
-                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-neutral-500 group-hover:text-black lg:mt-1.5 lg:text-xs">
-                        {image.ctaLabel || 'SHOP COLLECTION'} <span aria-hidden="true">↗</span>
-                      </span>
-                    )}
-                  </div>
-                  {image.href && (
-                    <Link href={image.href} aria-label={`Shop ${image.heading}`} className="absolute inset-0 z-10 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" />
-                  )}
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {imageTextSection?.content?.image?.src ? (
-        <section style={{ order: sectionOrder(imageTextEntry, 4) }} className="w-full px-4 py-8 md:px-6 lg:px-8 lg:py-12">
-          <div className={`mx-auto grid w-full max-w-[1440px] items-center gap-6 lg:gap-12 ${['top', 'bottom'].includes(imageTextSection.settings?.image_position) ? 'lg:grid-cols-1' : 'lg:grid-cols-2'} ${imageTextSection.settings?.image_position === 'right' ? 'lg:[&>img]:order-2 lg:[&>div]:order-1' : ''} ${imageTextSection.settings?.image_position === 'bottom' ? 'lg:[&>img]:order-2 lg:[&>div]:order-1' : ''}`}>
-            <img src={getSizedProductImageUrl(imageTextSection.content.image.src, 1280)} alt={imageTextSection.content.image.alt || imageTextSection.content.heading || 'Gritmode'} loading="lazy" decoding="async" className="aspect-[4/5] w-full object-cover" />
-            <div className="space-y-4">
-              {imageTextSection.settings?.show_heading !== false && imageTextSection.content.heading ? <SectionHeading size="collection">{imageTextSection.content.heading}</SectionHeading> : null}
-              {imageTextSection.content.description ? <p className="max-w-xl text-sm leading-7 text-neutral-700 lg:text-base">{imageTextSection.content.description}</p> : null}
-              {imageTextSection.content.href ? <Link href={imageTextSection.content.href} className="inline-flex border-b border-black pb-1 text-xs font-medium uppercase tracking-wider">{imageTextSection.content.cta_label || 'KHÁM PHÁ NGAY'}</Link> : null}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      {masonrySection?.content?.images?.length ? (
-        <section style={{ order: sectionOrder(masonryEntry, 5) }} className="w-full bg-white px-4 py-8 text-black md:px-6 lg:px-8 lg:py-12">
-          <div className="mx-auto w-full max-w-[1920px]">
-            {masonrySection.settings?.show_heading !== false ? <SectionHeading size="collection">{masonrySection.content.heading || 'GRITMODE EDITORIAL'}</SectionHeading> : null}
-            <div className={getEditorialGridClass(masonrySection.settings?.layout)}>
-              {getEditorialGalleryImages(masonrySection.content.images, masonrySection.settings?.layout).filter((image) => image.src).map((image, index, visibleImages) => <div key={`${image.src}-${index}`} className={`relative min-h-0 overflow-hidden bg-neutral-100 ${visibleImages.length === 1 ? 'col-span-2 sm:col-span-1' : ''} ${getEditorialImageClass(masonrySection.settings?.layout, index)}`}>
-                <img src={getSizedProductImageUrl(image.src, 960)} alt={image.alt || 'Gritmode Editorial'} loading="lazy" decoding="async" className="size-full object-cover" />
-              </div>)}
-            </div>
+              </div>;
+            })}
           </div>
         </section>
       ) : null}
