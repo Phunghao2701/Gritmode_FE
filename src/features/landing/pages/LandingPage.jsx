@@ -299,7 +299,7 @@ export default function LandingPage() {
 
 
           
-          <div className={`relative z-20 flex max-w-2xl flex-col space-y-3 px-2 lg:space-y-4 ${heroAlignment === 'left' ? 'mr-auto items-start text-left' : heroAlignment === 'right' ? 'ml-auto items-end text-right' : 'mx-auto items-center text-center'}`}>
+          <div className={`relative z-20 mx-auto flex max-w-2xl flex-col items-center space-y-3 px-2 text-center lg:space-y-4 ${heroAlignment === 'left' ? 'md:ml-0 md:mr-auto md:items-start md:text-left' : heroAlignment === 'right' ? 'md:ml-auto md:mr-0 md:items-end md:text-right' : 'md:mx-auto md:items-center md:text-center'}`}>
             {heroSettings?.subtitle ? <span className="border-b border-white/30 pb-1 text-[10px] font-black uppercase tracking-[0.25em] text-white/80 sm:text-xs">{heroSettings.subtitle}</span> : null}
             {heroSettings?.title ? <h2 className="font-sans text-4xl font-black uppercase tracking-widest drop-shadow-2xl md:text-5xl lg:text-6xl">{heroSettings.title}</h2> : null}
             {heroSettings?.description ? <p className="max-w-lg text-xs font-[550] uppercase leading-relaxed tracking-widest text-neutral-300 md:text-sm">{heroSettings.description}</p> : null}
