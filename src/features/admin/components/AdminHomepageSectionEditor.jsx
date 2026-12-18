@@ -78,6 +78,22 @@ const getEditorialPreviewTileClass = (layout, index) => {
   return '';
 };
 
+const getEditorialSlotLabel = (layout, index) => {
+  const normalized = normalizeEditorialLayout(layout);
+  if (normalized === 'editorial_bento') return ['Dọc trái', 'Giữa trên', 'Giữa trên', 'Giữa dưới', 'Giữa dưới', 'Dọc phải'][index] || `Ảnh ${index + 1}`;
+  if (normalized === 'asymmetric_grid') return ['Ảnh lớn trái', 'Trên giữa', 'Trên phải', 'Dưới giữa', 'Dưới phải'][index] || `Ảnh ${index + 1}`;
+  if (normalized === 'masonry_gallery') return ['Trái trên', 'Trái dưới', 'Ảnh lớn giữa', 'Phải trên', 'Phải dưới'][index] || `Ảnh ${index + 1}`;
+  return `Ảnh ${index + 1}`;
+};
+
+const getEditorialEditorGridClass = (layout) => {
+  const normalized = normalizeEditorialLayout(layout);
+  if (normalized === 'editorial_bento') return 'grid-cols-4 grid-rows-2 aspect-[2.8/1]';
+  if (normalized === 'asymmetric_grid') return 'grid-cols-3 grid-rows-2 aspect-[2.8/1]';
+  if (normalized === 'masonry_gallery') return 'grid-cols-3 grid-rows-2 aspect-[1.7/1]';
+  return 'grid-cols-3 grid-rows-2 aspect-[1.5/1]';
+};
+
 function Field({ label, value, onChange, ...props }) {
   return (
     <label className="block space-y-1.5 text-sm font-medium text-neutral-800">
@@ -140,9 +156,12 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
   const [draggingCollectionIndex, setDraggingCollectionIndex] = useState(null);
   const draggingCollectionRef = useRef(null);
   const definition = TYPES[type];
+  const editorialLayout = normalizeEditorialLayout(section.settings.layout);
+  const editorialLayoutImageCount = EDITORIAL_GALLERY_LAYOUTS.find((layout) => layout.id === editorialLayout)?.imageCount || 6;
   const galleryEditorImages = type === 'masonry_gallery'
     ? getEditorialGalleryImages(section.content.images || [], section.settings.layout)
     : [];
+  const galleryExtraImages = galleryEditorImages.slice(editorialLayoutImageCount);
 
   useEffect(() => {
     const nextSection = initialSection || sections.find((item) => item.type === type) || { ...getDefaultSection(type), position: sections.length };
@@ -369,12 +388,17 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
 
           {activeSettingsTab === 'content' && type === 'masonry_gallery' ? <>
             <p className="text-sm text-neutral-500">Kéo tay nắm để sắp xếp ảnh. Các ảnh được giữ lại khi bạn đổi layout.</p>
-            <div className={`${getEditorialGridClass(section.settings.layout)} grid-cols-2 sm:grid-cols-3 lg:min-h-48`}>
-              {galleryEditorImages.map((image, index) => <div key={image.src || `editorial-slot-${index}`} className={`min-h-0 ${getEditorialImageClass(section.settings.layout, index)}`}>
+            <div className={`grid gap-2 ${getEditorialEditorGridClass(editorialLayout)}`}>
+              {galleryEditorImages.slice(0, editorialLayoutImageCount).map((image, index) => <div key={`editorial-slot-${index}`} className={`relative min-h-0 min-w-0 overflow-hidden ${getEditorialPreviewTileClass(editorialLayout, index)}`}>
                 <ImagePicker image={image} index={index} sortIndex={index} fillContainer uploading={uploading} onUpload={() => selectImage(index)} onCrop={() => openCrop(image, index)} onRemove={() => updateContent('images', (section.content.images || []).filter((item, itemIndex) => Number.isInteger(item.slot_index) ? item.slot_index !== index : itemIndex !== index))} onDragStart={image.src ? (event) => beginGalleryImageDrag(event, index) : undefined} onDragEnd={finishGalleryImageDrag} onDragCancel={cancelGalleryImageDrag} dragging={draggingImageIndex === index} />
+                <span className="pointer-events-none absolute left-1.5 top-1.5 z-20 bg-white/90 px-1.5 py-1 text-[10px] font-medium text-neutral-900">{String(index + 1).padStart(2, '0')} · {getEditorialSlotLabel(editorialLayout, index)}</span>
               </div>)}
-              {(section.content.images || []).length < MAX_IMAGES ? <button type="button" onClick={() => selectImage(null)} className="flex aspect-[2/3] w-36 items-center justify-center border border-dashed border-neutral-300 text-sm text-neutral-600">+ Thêm ảnh</button> : null}
             </div>
+            {galleryExtraImages.length ? <div className="space-y-2"><p className="text-xs font-medium text-neutral-600">Ảnh thêm ngoài bố cục</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{galleryExtraImages.map((image, offset) => {
+              const index = editorialLayoutImageCount + offset;
+              return <div key={`editorial-extra-${index}`} className="relative aspect-[4/5] min-w-0 overflow-hidden"><ImagePicker image={image} index={index} sortIndex={index} fillContainer uploading={uploading} onUpload={() => selectImage(index)} onCrop={() => openCrop(image, index)} onRemove={() => updateContent('images', (section.content.images || []).filter((item, itemIndex) => Number.isInteger(item.slot_index) ? item.slot_index !== index : itemIndex !== index))} onDragStart={image.src ? (event) => beginGalleryImageDrag(event, index) : undefined} onDragEnd={finishGalleryImageDrag} onDragCancel={cancelGalleryImageDrag} dragging={draggingImageIndex === index} /><span className="pointer-events-none absolute left-1.5 top-1.5 z-20 bg-white/90 px-1.5 py-1 text-[10px] font-medium text-neutral-900">{String(index + 1).padStart(2, '0')}</span></div>;
+            })}</div></div> : null}
+            {(section.content.images || []).length < MAX_IMAGES ? <button type="button" onClick={() => selectImage(null)} className="flex h-11 w-full items-center justify-center border border-dashed border-neutral-300 text-sm text-neutral-600">+ Thêm ảnh</button> : null}
           </> : null}
 {activeSettingsTab === 'layout' && type === 'editorial_grid' ? <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-sm font-medium">Tỷ lệ ảnh desktop<select value={section.settings.aspect_ratio || '16:9'} onChange={(event) => updateSettings('aspect_ratio', event.target.value)} className="h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm">{ratioOptions.map((ratio) => <option key={ratio}>{ratio}</option>)}</select></label>
