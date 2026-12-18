@@ -554,6 +554,9 @@ export default function AdminProductEditPage() {
             ? { ...img, progress: percent }
             : img));
         });
+        const sourceResponse = await uploadAdminProductImagesApi([editor.file], 'product');
+        const sourceAsset = requireApiArray(sourceResponse, 'Ảnh gốc sản phẩm')[0];
+        if (!sourceAsset?.media_asset_id || !sourceAsset.cloudinary_source_url) throw new Error('Không nhận được ảnh gốc sản phẩm hợp lệ');
         const uploaded = requireApiArray(response, 'Ảnh sản phẩm tải lên');
         const asset = uploaded[0];
         if (!asset?.url || !asset.media_asset_id) throw new Error('Upload không trả về asset hợp lệ');
@@ -563,9 +566,10 @@ export default function AdminProductEditPage() {
             ...img,
             url_product_image: asset.url,
             media_asset_id: asset.media_asset_id,
+            source_media_asset_id: sourceAsset.media_asset_id,
             cloudinary_public_id: asset.cloudinary_public_id,
-            cloudinary_source_public_id: asset.cloudinary_source_public_id,
-            cloudinary_source_url: asset.cloudinary_source_url,
+            cloudinary_source_public_id: sourceAsset.cloudinary_source_public_id,
+            cloudinary_source_url: sourceAsset.cloudinary_source_url,
             crop_profile: asset.crop_profile,
             image_width: asset.image_width,
             image_height: asset.image_height,
@@ -831,6 +835,7 @@ export default function AdminProductEditPage() {
         .map((img, idx) => ({
           ...(img.product_image_id ? { product_image_id: img.product_image_id } : {}),
           ...(img.media_asset_id ? { media_asset_id: img.media_asset_id } : {}),
+          ...(img.source_media_asset_id ? { source_media_asset_id: img.source_media_asset_id } : {}),
           url_product_image: img.url_product_image,
           ...(img.cloudinary_source_url ? { cloudinary_source_url: img.cloudinary_source_url } : {}),
           is_thumbnail: Boolean(img.is_thumbnail),

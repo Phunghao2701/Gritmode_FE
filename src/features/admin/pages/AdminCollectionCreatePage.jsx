@@ -29,6 +29,7 @@ export default function AdminCollectionCreatePage() {
   const [parentId, setParentId] = useState(initialParentId);
   const [image, setImage] = useState('');
   const [sourceImage, setSourceImage] = useState('');
+  const [sourceMediaAssetId, setSourceMediaAssetId] = useState(null);
   const [mediaAssetId, setMediaAssetId] = useState(null);
   const [cropEditor, setCropEditor] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -54,15 +55,32 @@ export default function AdminCollectionCreatePage() {
       setParentId(collection.parent_collection_id ? String(collection.parent_collection_id) : '');
       setImage(collection.image_collection || '');
       setSourceImage(collection.cloudinary_source_url || collection.image_collection || '');
+      setSourceMediaAssetId(null);
       setMediaAssetId(collection.media_asset_id || null);
     }
   }, [collections, editId]);
 
-  const handleImageUpload = (event) => {
+  const handleImageUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     event.target.value = '';
-    setCropEditor({ source: file });
+    try {
+      setIsUploading(true);
+      const response = await uploadAdminProductImagesApi([file], 'collection');
+      const uploaded = requireApiArray(response, 'Ảnh bộ sưu tập');
+      const asset = uploaded[0];
+      if (!asset?.url || !asset.media_asset_id) throw new Error('Upload không trả về asset hợp lệ');
+      const originalSource = asset.cloudinary_source_url || asset.url;
+      setImage(asset.url);
+      setSourceImage(originalSource);
+      setSourceMediaAssetId(asset.media_asset_id);
+      setMediaAssetId(asset.media_asset_id);
+      setCropEditor({ source: originalSource });
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || 'Tải ảnh bộ sưu tập thất bại.');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handleCropSave = async ({ file }) => {
@@ -73,7 +91,6 @@ export default function AdminCollectionCreatePage() {
       const asset = uploaded[0];
       if (!asset?.url || !asset.media_asset_id) throw new Error('Upload không trả về asset hợp lệ');
       setImage(asset.url);
-      setSourceImage(asset.cloudinary_source_url || asset.url);
       setMediaAssetId(asset.media_asset_id);
       setCropEditor(null);
       toast.success('Đã chuẩn hoá ảnh bộ sưu tập.');
@@ -110,11 +127,13 @@ export default function AdminCollectionCreatePage() {
       parent_collection_id: parentId ? Number(parentId) : null,
       image_collection: image || null,
       ...(mediaAssetId ? { media_asset_id: mediaAssetId } : {}),
+      ...(sourceMediaAssetId ? { source_media_asset_id: sourceMediaAssetId } : {}),
     }) : createCollectionApi({
       name_collection: name.trim(),
       parent_collection_id: parentId ? Number(parentId) : null,
       image_collection: image || null,
       ...(mediaAssetId ? { media_asset_id: mediaAssetId } : {}),
+      ...(sourceMediaAssetId ? { source_media_asset_id: sourceMediaAssetId } : {}),
     })),
     onSuccess: async () => {
       await Promise.all([

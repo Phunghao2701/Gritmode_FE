@@ -282,7 +282,11 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
       const uploaded = [];
       for (const file of files) {
         const result = await uploadBannerImageApi(file, getHomepageImageProfile(section, target));
-        uploaded.push({ src: result.url, alt: file.name.replace(/\.[^.]+$/, '') });
+        uploaded.push({
+          src: result.url,
+          source: result.cloudinary_source_url || result.url,
+          alt: file.name.replace(/\.[^.]+$/, ''),
+        });
       }
       setSection((current) => {
         if (target.field === 'image') return { ...current, content: { ...current.content, image: uploaded[0] } };
@@ -363,7 +367,10 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
     if (!image?.src) return;
     const target = { index, field, rowIndex };
     targetRef.current = target;
-    setCropEditor({ source: image.src, profile: getHomepageImageProfile(section, target) });
+    setCropEditor({
+      source: image.source || image.cloudinary_source_url || image.src,
+      profile: getHomepageImageProfile(section, target),
+    });
   };
   const reorderGalleryImages = (fromIndex, toIndex) => setSection((current) => {
     const images = [...(current.content.images || [])];
