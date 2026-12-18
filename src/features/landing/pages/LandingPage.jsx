@@ -233,7 +233,7 @@ export default function LandingPage() {
       
       {/* 1. Cinematic Streetwear Hero Banner */}
       {homepageHero?.is_active === false ? null : (
-      <section data-home-hero className="relative mx-auto aspect-[3/4] w-full max-w-[1920px] overflow-hidden bg-black text-white select-none md:aspect-[2/1] lg:aspect-[2.8/1]">
+      <section data-home-hero className="relative aspect-[3/4] w-full overflow-hidden bg-black text-white select-none md:aspect-[2/1] lg:aspect-[2.8/1]">
         <div
           onClick={handleHeroClick}
           className="group relative flex size-full cursor-pointer flex-col justify-end overflow-hidden p-4 sm:p-6 lg:p-14"
@@ -549,9 +549,9 @@ export default function LandingPage() {
             <SectionHeading size="collection">SHOP THE COLLECTION</SectionHeading>
             <div className="grid grid-cols-2 gap-2 lg:gap-6">
               {editorialImages.map((image) => (
-                <article key={image.id} className="min-w-0 bg-white">
+                <article key={image.id} className="group relative min-w-0 bg-white">
                   {image.href ? (
-                    <Link href={image.href} aria-label={`Shop ${image.heading}`} className="group block overflow-hidden bg-neutral-100">
+                    <div className="overflow-hidden bg-neutral-100">
                       <img
                         src={getSizedProductImageUrl(image.src, 960)}
                         alt={image.alt}
@@ -559,7 +559,7 @@ export default function LandingPage() {
                         decoding="async"
                         className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02] lg:aspect-video"
                       />
-                    </Link>
+                    </div>
                   ) : (
                     <div className="overflow-hidden bg-neutral-100">
                       <img
@@ -574,11 +574,14 @@ export default function LandingPage() {
                   <div className="pt-2 text-left lg:pt-3">
                     <h3 className="truncate text-sm font-semibold uppercase tracking-wide lg:text-lg">{image.heading}</h3>
                     {image.href && (
-                      <Link href={image.href} className="mt-1.5 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-neutral-500 hover:text-black lg:text-xs">
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-neutral-500 group-hover:text-black lg:mt-1.5 lg:text-xs">
                         {image.ctaLabel || 'SHOP COLLECTION'} <span aria-hidden="true">↗</span>
-                      </Link>
+                      </span>
                     )}
                   </div>
+                  {image.href && (
+                    <Link href={image.href} aria-label={`Shop ${image.heading}`} className="absolute inset-0 z-10 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" />
+                  )}
                 </article>
               ))}
             </div>
