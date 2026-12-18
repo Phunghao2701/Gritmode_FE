@@ -32,6 +32,8 @@ export default function LandingPage() {
   const mobileHeroTrackRef = useRef(null);
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [loadedHeroIndexes, setLoadedHeroIndexes] = useState([0]);
+  const [motionCarouselApi, setMotionCarouselApi] = useState(null);
+  const [motionProgress, setMotionProgress] = useState(0);
 
   const handleCarouselPointerMove = (event) => {
     if (event.pointerType === 'touch' || !swipeCueRef.current) return;
@@ -114,6 +116,28 @@ export default function LandingPage() {
       }] : [];
     });
   }, [portraitSection]);
+
+  // Hook dependencies are evaluated during render, so keep this after motionImages.
+  useEffect(() => {
+    if (!motionCarouselApi || motionImages.length === 0) return undefined;
+
+    const updateMotionProgress = () => {
+      const progress = motionCarouselApi.canScrollNext()
+        ? motionCarouselApi.scrollProgress()
+        : 1;
+      setMotionProgress(Math.max(0, Math.min(1, progress)));
+    };
+
+    updateMotionProgress();
+    motionCarouselApi.on('scroll', updateMotionProgress);
+    motionCarouselApi.on('reInit', updateMotionProgress);
+
+    return () => {
+      motionCarouselApi.off('scroll', updateMotionProgress);
+      motionCarouselApi.off('reInit', updateMotionProgress);
+    };
+  }, [motionCarouselApi, motionImages.length]);
+
   const editorialImages = useMemo(() => {
     const configuredItems = editorialSection?.content?.items;
     if (Array.isArray(configuredItems) && configuredItems.length > 0) {
@@ -205,14 +229,14 @@ export default function LandingPage() {
   }, [activeHeroIndex, heroSlides.length]);
 
   return (
-    <div className="space-y-8 sm:space-y-12 pb-24 -mt-20">
+    <div className={homepageHero?.is_active === false ? '' : '-mt-14 md:-mt-[72px] lg:-mt-20'}>
       
       {/* 1. Cinematic Streetwear Hero Banner */}
       {homepageHero?.is_active === false ? null : (
-      <section className="relative min-h-[75vh] sm:min-h-[92vh] text-white bg-black overflow-hidden select-none">
+      <section data-home-hero className="relative mx-auto aspect-[3/4] w-full max-w-[1920px] overflow-hidden bg-black text-white select-none md:aspect-[2/1] lg:aspect-[2.8/1]">
         <div
           onClick={handleHeroClick}
-          className="relative min-h-[75vh] sm:min-h-[92vh] flex flex-col justify-end p-6 sm:p-14 cursor-pointer group overflow-hidden"
+          className="group relative flex size-full cursor-pointer flex-col justify-end overflow-hidden p-4 sm:p-6 lg:p-14"
         >
           {isHeroError ? (
             <div className="absolute inset-0 flex items-center justify-center bg-neutral-950 p-6">
@@ -314,14 +338,14 @@ export default function LandingPage() {
 
 
           
-          <div className="relative z-20 flex flex-col items-center text-center space-y-3 mb-6 max-w-2xl mx-auto px-2">
+          <div className="relative z-20 mx-auto mb-6 flex max-w-2xl flex-col items-center space-y-3 px-2 text-center lg:space-y-4">
             <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-white/80 border-b border-white/30 pb-1">
               {heroSettings?.subtitle || 'SEASON DROP 2026'}
             </span>
-            <h2 className="font-sans font-black text-3xl sm:text-6xl uppercase tracking-widest drop-shadow-2xl">
+            <h2 className="font-sans text-4xl font-black uppercase tracking-widest drop-shadow-2xl md:text-5xl lg:text-6xl">
               {heroSettings?.title || 'GRITMODE SIGNATURE'}
             </h2>
-            <p className="text-xs sm:text-sm text-neutral-300 max-w-lg font-[550] uppercase tracking-widest leading-relaxed">
+            <p className="max-w-lg text-xs font-[550] uppercase leading-relaxed tracking-widest text-neutral-300 md:text-sm">
               {heroSettings?.description || 'Thời trang đường phố Việt Nam định hình phong cách độc bản, tự do và đậm chất bụi bặm.'}
             </p>
             <div className="pt-3">
@@ -365,9 +389,10 @@ export default function LandingPage() {
 
 
       {/* 3. New Arrivals Catalog Section */}
-      <section className="w-full px-4 sm:px-6 lg:px-8 space-y-4">
+      <section className="mx-auto w-full max-w-[1920px] px-4 pt-6 pb-8 md:px-6 lg:px-8 lg:pt-8 lg:pb-14">
         
         <SectionHeading
+          size="new-arrivals"
           action={(
             <Link
               href="/products"
@@ -388,9 +413,9 @@ export default function LandingPage() {
             tabIndex={0}
             className="w-full"
           >
-            <CarouselContent style={{ touchAction: 'pan-y pinch-zoom' }}>
+            <CarouselContent className="-ml-2 md:-ml-3 lg:-ml-4" style={{ touchAction: 'pan-y pinch-zoom' }}>
               {Array.from({ length: 10 }, (_, index) => index + 1).map((n) => (
-                <CarouselItem key={n} className="basis-[54%] space-y-3 sm:basis-[36%] md:basis-[30%] lg:basis-1/4">
+                <CarouselItem key={n} className="basis-1/2 space-y-3 pl-2 md:basis-1/3 md:pl-3 lg:basis-1/4 lg:pl-4">
                   <div className="min-w-0">
                     <Skeleton className="aspect-[4/5] w-full" />
                     <div className="min-h-[5rem] space-y-2 px-1 pt-1">
@@ -425,13 +450,13 @@ export default function LandingPage() {
             onPointerLeave={hideCarouselPointerCue}
             className="group w-full animate-fade-in"
           >
-            <CarouselContent style={{ touchAction: 'pan-y pinch-zoom' }}>
+            <CarouselContent className="-ml-2 md:-ml-3 lg:-ml-4" style={{ touchAction: 'pan-y pinch-zoom' }}>
               {products.map((product) => (
                 <CarouselItem
                   key={product.id || product.product_id}
-                  className="basis-[54%] sm:basis-[36%] md:basis-[30%] lg:basis-1/4"
+                  className="basis-1/2 pl-2 md:basis-1/3 md:pl-3 lg:basis-1/4 lg:pl-4"
                 >
-                  <ProductCard product={product} />
+                  <ProductCard product={product} presentation="new-arrivals" />
                 </CarouselItem>
               ))}
             </CarouselContent>
@@ -458,36 +483,38 @@ export default function LandingPage() {
       </section>
 
       {portraitSectionEntry?.is_active !== false && motionImages.length > 0 && (
-        <section className="bg-black px-4 py-10 text-white sm:px-6 sm:py-12 lg:px-8">
-          <div className="w-full space-y-3">
+        <section className="bg-[#080808] pt-6 pb-6 text-white lg:pt-7 lg:pb-8">
+          <div className="mx-auto w-full max-w-[1920px] px-4 md:px-6 lg:px-8">
             <Carousel
               opts={{ align: 'start', dragFree: true }}
+              setApi={setMotionCarouselApi}
               aria-label="Gritmode in Motion lookbook"
               className="group"
             >
               <SectionHeading
                 variant="inverse"
+                size="motion"
                 action={(
                   <div className="flex items-center gap-2">
                     <CarouselPrevious
                       aria-label="Previous lookbook images"
                       variant="outline"
-                      className="static size-8 translate-y-0 border-white/40 bg-transparent text-white hover:bg-white hover:text-black disabled:opacity-30"
+                      className="static size-7 translate-y-0 border-white/40 bg-transparent text-white hover:bg-white hover:text-black disabled:opacity-30 lg:size-9"
                     />
                     <CarouselNext
                       aria-label="Next lookbook images"
                       variant="outline"
-                      className="static size-8 translate-y-0 border-white/40 bg-transparent text-white hover:bg-white hover:text-black disabled:opacity-30"
+                      className="static size-7 translate-y-0 border-white/40 bg-transparent text-white hover:bg-white hover:text-black disabled:opacity-30 lg:size-9"
                     />
                   </div>
                 )}
               >
                 {portraitSection?.content?.heading || 'GRITMODE IN MOTION'}
               </SectionHeading>
-              <CarouselContent className="-ml-1" style={{ touchAction: 'pan-y pinch-zoom' }}>
+              <CarouselContent className="-ml-1 md:-ml-[6px] lg:-ml-2" style={{ touchAction: 'pan-y pinch-zoom' }}>
                 {motionImages.map((image) => {
                   return (
-                    <CarouselItem key={image.id} className="basis-1/4 pl-1">
+                    <CarouselItem key={image.id} className="basis-2/3 pl-1 md:basis-1/2 md:pl-[6px] lg:basis-1/4 lg:pl-2 2xl:basis-[338px]">
                       <div className="overflow-hidden bg-neutral-900">
                         <img
                           src={getSizedProductImageUrl(image.src, 640)}
@@ -502,15 +529,25 @@ export default function LandingPage() {
                 })}
               </CarouselContent>
             </Carousel>
+            <div
+              className="mt-3 h-0.5 w-full bg-[#444] lg:mt-4"
+              role="progressbar"
+              aria-label="Lookbook scroll progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(motionProgress * 100)}
+            >
+              <div className="h-full bg-white transition-[width] duration-150" style={{ width: `${motionProgress * 100}%` }} />
+            </div>
           </div>
         </section>
       )}
 
       {editorialImages.length > 0 && (
-        <section className="w-full bg-white px-4 py-5 text-black sm:px-6 lg:px-8">
-          <div className="mx-auto w-[80vw]">
-            <SectionHeading>SHOP THE COLLECTION</SectionHeading>
-            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        <section className="w-full bg-white px-4 pt-6 pb-8 text-black md:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+          <div className="mx-auto w-full max-w-[1920px]">
+            <SectionHeading size="collection">SHOP THE COLLECTION</SectionHeading>
+            <div className="grid grid-cols-2 gap-2 lg:gap-6">
               {editorialImages.map((image) => (
                 <article key={image.id} className="min-w-0 bg-white">
                   {image.href ? (
@@ -520,7 +557,7 @@ export default function LandingPage() {
                         alt={image.alt}
                         loading="lazy"
                         decoding="async"
-                        className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                        className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02] lg:aspect-video"
                       />
                     </Link>
                   ) : (
@@ -530,14 +567,14 @@ export default function LandingPage() {
                         alt={image.alt}
                         loading="lazy"
                         decoding="async"
-                        className="aspect-[4/5] w-full object-cover"
+                        className="aspect-[4/5] w-full object-cover lg:aspect-video"
                       />
                     </div>
                   )}
-                  <div className="pt-2 text-left">
-                    <h3 className="truncate text-xs font-semibold uppercase tracking-wide sm:text-sm">{image.heading}</h3>
+                  <div className="pt-2 text-left lg:pt-3">
+                    <h3 className="truncate text-sm font-semibold uppercase tracking-wide lg:text-lg">{image.heading}</h3>
                     {image.href && (
-                      <Link href={image.href} className="mt-1 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-neutral-500 hover:text-black sm:text-xs">
+                      <Link href={image.href} className="mt-1.5 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-neutral-500 hover:text-black lg:text-xs">
                         {image.ctaLabel || 'SHOP COLLECTION'} <span aria-hidden="true">↗</span>
                       </Link>
                     )}

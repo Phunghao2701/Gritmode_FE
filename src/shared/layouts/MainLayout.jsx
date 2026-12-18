@@ -195,8 +195,10 @@ export default function MainLayout({ children }) {
     const updateScroll = () => {
       const currentScrollY = window.scrollY;
 
-      // Threshold to detect when past Hero (Hero is ~75-92vh, using ~75% of viewport height)
-      const heroThreshold = (window.innerHeight || 700) * 0.75;
+      const homeHero = isHomePage ? document.querySelector('[data-home-hero]') : null;
+      const heroThreshold = homeHero
+        ? currentScrollY + homeHero.getBoundingClientRect().bottom
+        : (window.innerHeight || 700) * 0.75;
       setIsScrolledPastHero(currentScrollY >= heroThreshold);
 
       // Sticky on scroll up logic (for non-homepage)
@@ -225,8 +227,12 @@ export default function MainLayout({ children }) {
     updateScroll();
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [pathname]);
+    window.addEventListener('resize', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, [isHomePage, pathname]);
 
 
 
@@ -296,7 +302,7 @@ export default function MainLayout({ children }) {
     <div className="min-h-screen flex flex-col bg-white dark:bg-black text-black dark:text-white selection:bg-black selection:text-white dark:selection:bg-white dark:selection:text-black">
 
       {/* Top Announcement Marquee Ticker */}
-      <div className="bg-black text-white dark:bg-neutral-950 border-b border-neutral-800 text-[10px] sm:text-[11px] font-black uppercase tracking-widest py-2 overflow-hidden select-none z-50">
+      <div className="min-h-7 bg-black text-white dark:bg-neutral-950 border-b border-neutral-800 text-[10px] sm:min-h-8 sm:text-[11px] font-black uppercase tracking-widest py-1.5 sm:py-2 overflow-hidden select-none z-50">
         <div className="marquee-track flex items-center animate-marquee">
           {[0, 1].map((copyIndex) => (
             <div
@@ -330,7 +336,7 @@ export default function MainLayout({ children }) {
           setActiveMegaMenu(null);
         }}
       >
-        <div className="w-full px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
+        <div className="w-full px-4 md:px-6 lg:px-8 h-14 md:h-[72px] lg:h-20 flex items-center justify-between">
 
           {/* 1. Left Nav: SHOP | COLLECTIONS */}
           <div className="flex items-center gap-2 sm:gap-6 flex-1 justify-start min-w-0">
@@ -383,7 +389,7 @@ export default function MainLayout({ children }) {
             className="flex flex-col items-center justify-center text-center cursor-pointer select-none shrink-0 px-2"
             onClick={() => router.push('/')}
           >
-            <span className={`font-display font-black text-xl sm:text-2xl lg:text-3xl tracking-tight uppercase leading-none transition-colors duration-150 ease-out ${isWhiteTheme
+            <span className={`font-display font-black text-[18px] md:text-[22px] lg:text-2xl tracking-tight uppercase leading-none transition-colors duration-150 ease-out ${isWhiteTheme
               ? 'text-black dark:text-white'
               : isTextSolidWhite ? 'text-white' : 'text-white/70'
               }`}>
@@ -1072,10 +1078,10 @@ export default function MainLayout({ children }) {
       <footer className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-black text-neutral-600 dark:text-neutral-400">
 
         {/* Top Newsletter & Culture Section */}
-        <div className="border-b border-neutral-800 bg-black py-7 text-white sm:py-9">
-          <div className="mx-auto flex w-full max-w-[760px] flex-col items-center gap-3 px-4 text-center sm:px-6">
+        <div className="border-b border-neutral-800 bg-[#080808] py-8 text-white">
+          <div className="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-3 px-4 text-center md:px-6">
             <div>
-              <span className="block text-xl font-black uppercase tracking-wide text-white sm:text-2xl">
+              <span className="block text-[22px] font-black uppercase tracking-wide text-white md:text-[28px]">
                 GRITMODE® SQUAD
               </span>
               <h3 className="mt-0.5 font-sans text-[10px] font-[550] uppercase tracking-widest text-white/75 sm:text-xs">GIA NHẬP CỘNG ĐỒNG STREETWEAR</h3>
@@ -1103,11 +1109,11 @@ export default function MainLayout({ children }) {
                 autoComplete="email"
                 placeholder="Nhập địa chỉ email của bạn..."
                 required
-                className="min-w-0 flex-1 border border-white/80 bg-transparent px-4 py-3 text-xs font-[550] text-white placeholder:text-white/60 placeholder:font-normal focus:outline-none focus:border-white transition-all"
+                className="h-11 min-w-0 flex-1 border border-white/80 bg-transparent px-4 text-xs font-[550] text-white placeholder:text-white/60 placeholder:font-normal focus:outline-none focus:border-white transition-all"
               />
               <button
                 type="submit"
-                className="shrink-0 bg-white px-4 py-3 text-xs font-[550] uppercase tracking-wider text-black hover:bg-neutral-200 transition-colors cursor-pointer sm:px-6"
+                className="flex h-11 w-24 shrink-0 items-center justify-center bg-white text-xs font-[550] uppercase tracking-wider text-black hover:bg-neutral-200 transition-colors cursor-pointer md:w-36"
               >
                 ĐĂNG KÝ
               </button>
@@ -1116,13 +1122,13 @@ export default function MainLayout({ children }) {
         </div>
 
         {/* Footer Navigation Columns (5 Columns) */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-14">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
+        <div className="mx-auto w-full max-w-[1920px] px-4 pt-8 pb-6 md:px-6 lg:px-8">
+          <div className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5 lg:gap-8">
 
             {/* Column 1: Brand & Manifesto */}
-            <div className="space-y-4 sm:col-span-2 lg:col-span-1">
+            <div className="space-y-4">
               <div className="flex flex-col">
-                <span className="font-sans font-[550] text-2xl tracking-tight text-black dark:text-white uppercase leading-none">
+              <span className="font-sans font-[550] text-lg tracking-tight text-black dark:text-white uppercase leading-none md:text-2xl">
                   GRITMODE<span className="text-xs align-super ml-0.5 font-sans font-[550]">®</span>
                 </span>
                 <span className="text-[9px] font-[550] tracking-widest uppercase text-neutral-400 mt-1">madeinvietnam</span>
@@ -1130,7 +1136,7 @@ export default function MainLayout({ children }) {
               <p className="text-xs text-neutral-500 leading-relaxed">
                 Thương hiệu thời trang đường phố Việt Nam đại diện cho tinh thần và tiếng nói của thế hệ trẻ — nơi phong cách sống tự do, tư duy sáng tạo và cá tính độc bản được định hình từ những giá trị nghệ thuật cốt lõi.
               </p>
-              <div className="flex items-center gap-3 pt-2 text-xl text-black dark:text-white">
+              <div className="flex items-center gap-2 pt-2 text-lg text-black dark:text-white md:gap-3 md:text-xl">
                 {SOCIAL_LINKS.map((social) => (
                   <a
                     key={social.href}
@@ -1148,7 +1154,7 @@ export default function MainLayout({ children }) {
 
               {/* Column 2: Hệ thống Store */}
               <div>
-                <h4 className="text-xs font-[550] uppercase tracking-widest text-black dark:text-white mb-4">
+                <h4 className="mb-4 text-xs font-[550] uppercase tracking-widest text-black dark:text-white lg:text-sm">
                   HỆ THỐNG CỬA HÀNG
                 </h4>
                 <div className="space-y-3 text-xs text-neutral-500">
@@ -1179,7 +1185,7 @@ export default function MainLayout({ children }) {
 
             {/* Column 3: Hỗ trợ mua hàng */}
             <div>
-              <h4 className="text-xs font-[550] uppercase tracking-widest text-black dark:text-white mb-4">
+              <h4 className="mb-4 text-xs font-[550] uppercase tracking-widest text-black dark:text-white lg:text-sm">
                 HỖ TRỢ MUA HÀNG
               </h4>
               <ul className="space-y-2.5 text-xs text-neutral-500">
@@ -1208,7 +1214,7 @@ export default function MainLayout({ children }) {
 
             {/* Column 4: Chính sách khách hàng */}
             <div>
-              <h4 className="text-xs font-[550] uppercase tracking-widest text-black dark:text-white mb-4">
+              <h4 className="mb-4 text-xs font-[550] uppercase tracking-widest text-black dark:text-white lg:text-sm">
                 CHÍNH SÁCH KHÁCH HÀNG
               </h4>
               <ul className="space-y-2.5 text-xs text-neutral-500">
@@ -1247,7 +1253,7 @@ export default function MainLayout({ children }) {
 
             {/* Column 5: Phương thức thanh toán (Verified Only) */}
             <div>
-              <h4 className="text-xs font-[550] uppercase tracking-widest text-black dark:text-white mb-4">
+              <h4 className="mb-4 text-xs font-[550] uppercase tracking-widest text-black dark:text-white lg:text-sm">
                 PHƯƠNG THỨC THANH TOÁN
               </h4>
               <p className="text-xs text-neutral-500 leading-relaxed mb-3">
