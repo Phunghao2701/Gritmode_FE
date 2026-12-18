@@ -232,7 +232,7 @@ export default function MotionImagesEditor({ sections = [], initialSection, isLo
                   <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs font-medium text-white">
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <div className="absolute inset-2 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                  <div className="absolute inset-2">
                     <Button type="button" variant="secondary" size="icon" className="absolute left-0 top-1/2 size-7 -translate-y-1/2 touch-none bg-white/95 text-black shadow-sm hover:bg-white" aria-label={`Kéo đổi vị trí ảnh ${index + 1}`} title="Cầm kéo để đổi vị trí" disabled={uploading} onPointerDown={(event) => beginImageDrag(event, index)} onPointerUp={finishImageDrag} onPointerCancel={cancelImageDrag} style={{ touchAction: 'none' }}>
                       <GripVertical className="size-4" />
                     </Button>

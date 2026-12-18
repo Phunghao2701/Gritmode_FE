@@ -66,16 +66,16 @@ function Field({ label, value, onChange, ...props }) {
   );
 }
 
-function ImagePicker({ image, index, onUpload, onCrop, onRemove, onDragStart, onDragEnd, dragging = false, uploading, portrait = false }) {
+function ImagePicker({ image, index, sortIndex, onUpload, onCrop, onRemove, onDragStart, onDragEnd, onDragCancel, dragging = false, uploading, portrait = false }) {
   return (
-    <div data-gallery-image-index={onDragStart ? index : undefined} className={`group relative overflow-hidden border border-neutral-200 bg-neutral-100 transition ${portrait ? 'aspect-[2/3] w-36' : 'aspect-[4/5] w-full'} ${dragging ? 'opacity-60' : ''}`}>
+    <div data-gallery-image-index={sortIndex ?? (onDragStart ? index : undefined)} className={`group relative overflow-hidden border border-neutral-200 bg-neutral-100 transition ${portrait ? 'aspect-[2/3] w-36' : 'aspect-[4/5] w-full'} ${dragging ? 'opacity-60' : ''}`}>
       <button type="button" onClick={onUpload} disabled={uploading} aria-label={image?.src ? `Thay ảnh ${index + 1}` : `Thêm ảnh ${index + 1}`} className="absolute inset-0 size-full cursor-pointer disabled:cursor-wait">
         {image?.src ? <Image src={image.src} alt={image.alt || `Ảnh ${index + 1}`} fill unoptimized className="object-cover" /> : <span className="absolute inset-0 grid place-items-center text-xs text-neutral-500">Thêm ảnh</span>}
       </button>
-      {image?.src && onDragStart ? <Button type="button" variant="secondary" size="icon" className="absolute left-2 top-1/2 size-7 -translate-y-1/2 touch-none bg-white/95 text-black shadow-sm hover:bg-white" onPointerDown={onDragStart} onPointerUp={onDragEnd} onPointerCancel={onDragEnd} style={{ touchAction: 'none' }} disabled={uploading} aria-label={`Kéo đổi vị trí ảnh ${index + 1}`} title="Cầm kéo để đổi vị trí"><GripVertical className="size-4" /></Button> : null}
-      {image?.src ? <div className="absolute bottom-2 right-2 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+      {image?.src && onDragStart ? <Button type="button" variant="secondary" size="icon" className="absolute left-2 top-1/2 size-7 -translate-y-1/2 touch-none bg-white/95 text-black shadow-sm hover:bg-white" onPointerDown={onDragStart} onPointerUp={onDragEnd} onPointerCancel={onDragCancel} style={{ touchAction: 'none' }} disabled={uploading} aria-label={`Kéo đổi vị trí ảnh ${index + 1}`} title="Cầm kéo để đổi vị trí"><GripVertical className="size-4" /></Button> : null}
+      {image?.src ? <div className="absolute bottom-2 right-2 flex gap-1">
         {onCrop ? <Button type="button" variant="secondary" size="icon" className="size-7 bg-white/95 text-black shadow-sm hover:bg-white" onClick={onCrop} disabled={uploading || dragging} aria-label={`Crop ảnh ${index + 1}`} title="Crop ảnh"><Crop className="size-4" /></Button> : null}
-        <Button type="button" variant="destructive" size="icon" className="size-7 shadow-sm" onClick={onRemove} disabled={uploading} aria-label={`Xóa ảnh ${index + 1}`} title="Xóa ảnh"><Trash2 className="size-4" /></Button>
+        <Button type="button" variant="destructive" size="icon" className="size-7 shadow-sm" onClick={onRemove} disabled={uploading || dragging} aria-label={`Xóa ảnh ${index + 1}`} title="Xóa ảnh"><Trash2 className="size-4" /></Button>
       </div> : null}
     </div>
   );
@@ -155,6 +155,16 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
         if (target.field === 'image') return { ...current, content: { ...current.content, image: uploaded[0] } };
         const images = [...(current.content[target.field] || [])];
         if (target.index === null) images.push(...uploaded);
+        else if (target.field === 'images' && current.settings.layout === 'editorial_collage') {
+          const slotImages = images.some((image) => Number.isInteger(image.slot_index))
+            ? images
+            : images.map((image, index) => ({ ...image, slot_index: index }));
+          const slotIndex = slotImages.findIndex((image) => image.slot_index === target.index);
+          const nextImage = { ...(slotImages[slotIndex] || {}), ...uploaded[0], slot_index: target.index };
+          if (slotIndex < 0) slotImages.push(nextImage);
+          else slotImages[slotIndex] = nextImage;
+          return { ...current, content: { ...current.content, images: slotImages } };
+        }
         else {
           while (images.length <= target.index) images.push({ src: '', alt: '' });
           images[target.index] = {
@@ -328,7 +338,7 @@ export default function AdminHomepageSectionEditor({ type, sections, initialSect
 
           {activeSettingsTab === 'content' && type === 'masonry_gallery' ? <>
             {section.settings.layout === 'editorial_collage' ? <p className="text-sm text-neutral-500">Tải ảnh theo thứ tự từ trái sang phải: ảnh dọc lớn, bốn ảnh ở giữa, ảnh dọc lớn.</p> : null}
-            <div className={section.settings.layout === 'editorial_collage' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3' : 'flex flex-wrap gap-3'}>{(section.settings.layout === 'editorial_collage' ? Array.from({ length: 6 }, (_, index) => section.content.images?.find((image) => image.slot_index === index) || (section.content.images?.some((image) => Number.isInteger(image.slot_index)) ? {} : section.content.images?.[index] || {})) : (section.content.images || [])).map((image, index) => <div key={index} className="space-y-1"><ImagePicker image={image} index={index} portrait={section.settings.layout === 'editorial_collage' ? index === 0 || index === 5 : index % 2 === 1} uploading={uploading} onUpload={() => selectImage(index)} onCrop={() => openCrop(image, index)} onRemove={() => updateContent('images', (section.content.images || []).filter((item, itemIndex) => Number.isInteger(item.slot_index) ? item.slot_index !== index : itemIndex !== index))} onDragStart={image.src ? (event) => beginGalleryImageDrag(event, index) : undefined} onDragEnd={finishGalleryImageDrag} dragging={draggingImageIndex === index} />{section.settings.layout === 'editorial_collage' ? <p className="text-xs text-neutral-500">{index === 0 ? 'Ảnh dọc trái' : index === 5 ? 'Ảnh dọc phải' : `Ảnh giữa ${index}`}</p> : null}</div>)}
+            <div className={section.settings.layout === 'editorial_collage' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3' : 'flex flex-wrap gap-3'}>{(section.settings.layout === 'editorial_collage' ? Array.from({ length: 6 }, (_, index) => section.content.images?.find((image) => image.slot_index === index) || (section.content.images?.some((image) => Number.isInteger(image.slot_index)) ? {} : section.content.images?.[index] || {})) : (section.content.images || [])).map((image, index) => <div key={index} className="space-y-1"><ImagePicker image={image} index={index} sortIndex={type === 'masonry_gallery' ? index : undefined} portrait={section.settings.layout === 'editorial_collage' ? index === 0 || index === 5 : index % 2 === 1} uploading={uploading} onUpload={() => selectImage(index)} onCrop={() => openCrop(image, index)} onRemove={() => updateContent('images', (section.content.images || []).filter((item, itemIndex) => Number.isInteger(item.slot_index) ? item.slot_index !== index : itemIndex !== index))} onDragStart={image.src ? (event) => beginGalleryImageDrag(event, index) : undefined} onDragEnd={finishGalleryImageDrag} onDragCancel={cancelGalleryImageDrag} dragging={draggingImageIndex === index} />{section.settings.layout === 'editorial_collage' ? <p className="text-xs text-neutral-500">{index === 0 ? 'Ảnh dọc trái' : index === 5 ? 'Ảnh dọc phải' : `Ảnh giữa ${index}`}</p> : null}</div>)}
               {section.settings.layout !== 'editorial_collage' && (section.content.images || []).length < MAX_IMAGES ? <button type="button" onClick={() => selectImage(null)} className="flex aspect-[2/3] w-36 items-center justify-center border border-dashed border-neutral-300 text-sm text-neutral-600">+ Thêm ảnh</button> : null}</div>
           </> : null}
 {activeSettingsTab === 'layout' && type === 'editorial_grid' ? <div className="grid gap-4 sm:grid-cols-2">
