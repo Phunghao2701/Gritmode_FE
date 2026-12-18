@@ -9,13 +9,20 @@ import { useSaveHomepageSections } from '../hooks/useHomepageSections';
 import { uploadBannerImageApi } from '../apis/adminBannerApi';
 import { useCategories } from '../../categories/hooks/useCategory';
 import { useCollections } from '../../collections/hooks/useCollection';
+import {
+  EDITORIAL_GALLERY_LAYOUTS,
+  getEditorialGalleryImages,
+  getEditorialGridClass,
+  getEditorialImageClass,
+  normalizeEditorialLayout,
+} from '@/shared/utils/homepageEditorialLayouts';
 
 const MAX_IMAGES = 20;
 const ImageCropModal = dynamic(() => import('../../../shared/components/media/ImageCropModal'), { ssr: false, loading: () => null });
 const TYPES = {
   editorial_grid: { name: 'Shop The Collection', heading: 'SHOP THE COLLECTION', description: 'Hai ảnh campaign dẫn khách đến danh mục hoặc bộ sưu tập.' },
   image_text: { name: 'Image & Text', heading: 'Câu chuyện thương hiệu', description: 'Một ảnh kết hợp nội dung giới thiệu và liên kết.' },
-  masonry_gallery: { name: 'Gritmode Editorial', heading: 'GRITMODE EDITORIAL', description: 'Collage sáu ảnh campaign: hai ảnh dọc lớn hai bên và bốn ảnh ở giữa.' },
+  masonry_gallery: { name: 'Gritmode Editorial', heading: 'GRITMODE EDITORIAL', description: 'Chọn layout để sắp xếp bộ ảnh campaign.' },
   product_grid: { name: 'New Arrivals', heading: 'NEW ARRIVALS', description: 'Sản phẩm tự lấy theo thứ tự mới nhất hoặc bộ sưu tập.' },
 };
 const ratioOptions = ['16:9', '4:5', '2:3'];
@@ -46,7 +53,7 @@ const getDefaultSection = (type) => ({
     : type === 'editorial_grid'
       ? { desktop_columns: 2, mobile_columns: 2, gap: 24, aspect_ratio: '16:9', show_heading: true }
       : type === 'masonry_gallery'
-        ? { layout: 'editorial_collage', desktop_columns: 4, mobile_columns: 2, gap: 8, show_heading: true }
+        ? { layout: 'editorial_bento', desktop_columns: 4, mobile_columns: 2, gap: 8, show_heading: true }
         : { image_position: 'left', background: '#ffffff' },
   content: type === 'editorial_grid'
     ? { heading: 'SHOP THE COLLECTION', items: [{}, {}] }
@@ -56,6 +63,20 @@ const getDefaultSection = (type) => ({
         ? { heading: 'GRITMODE EDITORIAL', images: [] }
         : { heading: 'NEW ARRIVALS', description: '' },
 });
+
+const getEditorialPreviewTileClass = (layout, index) => {
+  const normalized = normalizeEditorialLayout(layout);
+  if (normalized === 'editorial_bento') {
+    return ['row-span-2 col-start-1', 'col-start-2 row-start-1', 'col-start-3 row-start-1', 'col-start-2 row-start-2', 'col-start-3 row-start-2', 'row-span-2 col-start-4'][index] || '';
+  }
+  if (normalized === 'asymmetric_grid') {
+    return ['row-span-2 col-start-1', 'col-start-2 row-start-1', 'col-start-3 row-start-1', 'col-start-2 row-start-2', 'col-start-3 row-start-2'][index] || '';
+  }
+  if (normalized === 'masonry_gallery') {
+    return ['col-start-1 row-start-1', 'col-start-1 row-start-2', 'row-span-2 col-start-2', 'col-start-3 row-start-1', 'col-start-3 row-start-2'][index] || '';
+  }
+  return '';
+};
 
 function Field({ label, value, onChange, ...props }) {
   return (

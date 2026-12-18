@@ -41,10 +41,12 @@ function SectionCard({ section, active, onSelect, mobile, collections = [] }) {
 
 export default function HomepageCanvasPreview({ sections, collections = [], selectedType, previewDevice, draftSection, onSelectSection }) {
   const mobile = previewDevice === 'mobile';
-  const ordered = [...sections]
-    .map((section) => section.type === selectedType && draftSection ? draftSection : section)
-    .sort((a, b) => Number(a.position || 0) - Number(b.position || 0));
-  if (draftSection && !ordered.some((section) => section.type === draftSection.type)) ordered.push(draftSection);
+  const sectionsByType = new Map();
+  for (const section of sections) {
+    if (!sectionsByType.has(section.type)) sectionsByType.set(section.type, section);
+  }
+  if (draftSection?.type) sectionsByType.set(draftSection.type, draftSection);
+  const ordered = [...sectionsByType.values()].sort((a, b) => Number(a.position || 0) - Number(b.position || 0));
 
   return (
     <div className={`mx-auto overflow-hidden border border-neutral-300 bg-white shadow-sm transition-all ${mobile ? 'max-w-[390px]' : 'w-full'}`}>
