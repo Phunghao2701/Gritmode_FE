@@ -24,6 +24,11 @@ import {
   getSizedProductImageUrl,
 } from '../../products/utils/product.utils';
 import { preloadProductGalleryImage } from '../../products/utils/product-image-preloader';
+import {
+  getEditorialGalleryImages,
+  getEditorialGridClass,
+  getEditorialImageClass,
+} from '@/shared/utils/homepageEditorialLayouts';
 
 const HERO_IMAGE_WIDTHS = [640, 750, 828, 1080, 1280, 1440, 1920];
 const PRODUCT_COLUMN_CLASSES = {
@@ -35,14 +40,6 @@ const MOTION_DESKTOP_COLUMN_CLASSES = {
   3: 'lg:basis-1/3',
   4: 'lg:basis-1/4',
   5: 'lg:basis-1/5',
-};
-const GALLERY_COLUMN_CLASSES = {
-  '1-2': 'grid-cols-1 sm:grid-cols-2',
-  '1-3': 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
-  '1-4': 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
-  '2-2': 'grid-cols-2',
-  '2-3': 'grid-cols-2 lg:grid-cols-3',
-  '2-4': 'grid-cols-2 lg:grid-cols-4',
 };
 const EDITORIAL_RATIO_CLASSES = {
   '16:9': 'aspect-[4/5] lg:aspect-video',
@@ -632,8 +629,8 @@ export default function LandingPage() {
         <section style={{ order: sectionOrder(masonryEntry, 5) }} className="w-full bg-white px-4 py-8 text-black md:px-6 lg:px-8 lg:py-12">
           <div className="mx-auto w-full max-w-[1920px]">
             {masonrySection.settings?.show_heading !== false ? <SectionHeading size="collection">{masonrySection.content.heading || 'GRITMODE EDITORIAL'}</SectionHeading> : null}
-            <div className={masonrySection.settings?.layout === 'editorial_collage' ? 'grid grid-cols-2 gap-1.5 lg:aspect-[2.8/1] lg:grid-cols-4 lg:grid-rows-2 lg:gap-2' : `grid gap-2 lg:gap-3 ${GALLERY_COLUMN_CLASSES[`${masonrySection.settings?.mobile_columns || 2}-${masonrySection.settings?.desktop_columns || 4}`] || GALLERY_COLUMN_CLASSES['2-4']}`}>
-              {(masonrySection.settings?.layout === 'editorial_collage' ? Array.from({ length: 6 }, (_, index) => masonrySection.content.images.find((image) => image.slot_index === index) || (masonrySection.content.images.some((image) => Number.isInteger(image.slot_index)) ? {} : masonrySection.content.images[index] || {})) : masonrySection.content.images).map((image, index) => <div key={`${image.src || 'editorial'}-${index}`} className={`relative min-h-0 overflow-hidden bg-neutral-100 ${masonrySection.settings?.layout === 'editorial_collage' ? `aspect-[4/5] lg:aspect-auto ${index === 0 ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}${index === 5 ? ' lg:col-start-4 lg:row-span-2 lg:row-start-1' : ''}` : index % 3 === 1 ? 'aspect-[2/3]' : 'aspect-[4/5]'}`}>
+            <div className={getEditorialGridClass(masonrySection.settings?.layout)}>
+              {getEditorialGalleryImages(masonrySection.content.images, masonrySection.settings?.layout).map((image, index) => <div key={`${image.src || 'editorial'}-${index}`} className={`relative min-h-0 overflow-hidden bg-neutral-100 ${getEditorialImageClass(masonrySection.settings?.layout, index)}`}>
                 {image.src ? <img src={getSizedProductImageUrl(image.src, 960)} alt={image.alt || 'Gritmode Editorial'} loading="lazy" decoding="async" className="size-full object-cover" /> : null}
               </div>)}
             </div>
