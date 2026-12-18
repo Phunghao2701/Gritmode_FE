@@ -19,7 +19,7 @@ export default function AdminHeader({ onMenuOpen }) {
     if (path.includes('/admin/categories')) return { title: 'Quản lý danh mục', parent: 'Sản phẩm & Kho' };
     if (path.includes('/admin/collections/create')) return { title: 'Thêm nhóm mới', parent: 'Bộ sưu tập', parentPath: '/admin/collections' };
     if (path.includes('/admin/collections')) return { title: 'Quản lý bộ sưu tập', parent: 'Sản phẩm & Kho' };
-    if (path.includes('/admin/banners')) return { title: 'Quản lý banner trang chủ', parent: 'Marketing' };
+    if (path.includes('/admin/banners')) return { title: 'Bố cục trang chủ', parent: 'Marketing' };
     if (path.includes('/admin/users')) return { title: 'Quản lý khách hàng', parent: 'Khách hàng & Hệ thống' };
     return { title: 'Bảng điều khiển tổng quan', parent: 'Tổng quan' };
   };

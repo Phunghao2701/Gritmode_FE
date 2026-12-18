@@ -294,7 +294,7 @@ export default function ProductDetailPage() {
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
           <div className="lg:col-span-7">
-            <div className="aspect-[3/4] w-full rounded-3xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
+            <div className="aspect-[4/5] w-full rounded-none bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
           </div>
           <div className="lg:col-span-5 space-y-6">
             <LoadingSkeleton height="1.5rem" width="30%" className="rounded-lg" />
@@ -407,7 +407,7 @@ export default function ProductDetailPage() {
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
             onClick={openLightbox}
-            className="group relative aspect-[3/4] w-full rounded-3xl overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 shadow-sm flex items-center justify-center select-none cursor-pointer"
+            className="group relative aspect-[4/5] w-full rounded-none overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 shadow-sm flex items-center justify-center select-none cursor-pointer"
           >
             {currentImageSource ? (
               <div className="relative w-full h-full">
@@ -497,7 +497,7 @@ export default function ProductDetailPage() {
                   onPointerEnter={() => { void preloadProductGalleryImage(img); }}
                   onFocus={() => { void preloadProductGalleryImage(img); }}
                   onTouchStart={() => { void preloadProductGalleryImage(img); }}
-                  className={`relative w-20 h-24 rounded-2xl overflow-hidden transition-all shrink-0 bg-neutral-100 dark:bg-neutral-900 cursor-pointer ${selectedImageIndex === idx
+                  className={`relative w-20 h-24 rounded-none overflow-hidden transition-all shrink-0 bg-neutral-100 dark:bg-neutral-900 cursor-pointer ${selectedImageIndex === idx
                     ? 'opacity-100 scale-105 shadow-sm'
                     : 'opacity-40 hover:opacity-80'
                   }`}
@@ -872,7 +872,7 @@ export default function ProductDetailPage() {
                       if (isZoomed) return;
                       setLightboxImageIndex(idx);
                     }}
-                    className={`w-14 h-16 rounded-xl overflow-hidden border-2 transition-all shrink-0 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${(lightboxImageIndex ?? selectedImageIndex) === idx
+                    className={`w-14 h-16 rounded-none overflow-hidden border-2 transition-all shrink-0 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${(lightboxImageIndex ?? selectedImageIndex) === idx
                         ? 'border-white opacity-100 scale-105 shadow-md'
                         : 'border-transparent opacity-40 hover:opacity-80'
                       }`}

@@ -20,7 +20,7 @@ export default function ProductGrid({
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
           <div key={n} className="space-y-3">
-            <div className="aspect-[3/4] w-full rounded-2xl overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 animate-pulse" />
+            <div className="aspect-[4/5] w-full rounded-none overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 animate-pulse" />
             <LoadingSkeleton height="1rem" width="75%" className="rounded-lg" />
             <LoadingSkeleton height="1rem" width="45%" className="rounded-lg" />
           </div>

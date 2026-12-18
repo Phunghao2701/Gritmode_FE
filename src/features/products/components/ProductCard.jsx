@@ -10,8 +10,9 @@ import {
   getProductImagePresetUrl,
 } from '../utils/product.utils';
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, presentation = 'default' }) {
   const [isHovered, setIsHovered] = useState(false);
+  const isNewArrivals = presentation === 'new-arrivals';
 
   const name = product?.name_product || product?.title || product?.name || 'Sản phẩm Gritmode';
   const productSlug = product?.slug_product || product?.product_id || product?.id || '';
@@ -46,10 +47,10 @@ export default function ProductCard({ product }) {
       prefetch={false}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group cursor-pointer select-none flex flex-col space-y-3 relative transition-all duration-300"
+      className={`group cursor-pointer select-none flex flex-col ${isNewArrivals ? 'space-y-2 md:space-y-3' : 'space-y-3'} relative transition-all duration-300`}
     >
       {/* Product Image Lookbook Container */}
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 flex items-center justify-center transition-all duration-300 shadow-sm">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-none bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800/80 flex items-center justify-center transition-all duration-300 shadow-sm">
         {/* Product Photo */}
         {thumbnail ? (
           <Image
@@ -82,12 +83,12 @@ export default function ProductCard({ product }) {
       </div>
 
       {/* Product Meta Details */}
-      <div className="min-h-[5rem] space-y-1 px-1">
-        <h3 className="font-sans font-normal text-xs sm:text-sm text-neutral-900 dark:text-neutral-100 uppercase tracking-wider line-clamp-1 group-hover:text-black dark:group-hover:text-white transition-colors">
+      <div className={`min-h-[5rem] px-1 ${isNewArrivals ? 'space-y-0.5 md:space-y-1' : 'space-y-1'}`}>
+        <h3 className={`font-sans font-normal ${isNewArrivals ? 'text-[11px] md:text-xs' : 'text-xs sm:text-sm'} text-neutral-900 dark:text-neutral-100 uppercase tracking-wider line-clamp-1 group-hover:text-black dark:group-hover:text-white transition-colors`}>
           {name}
         </h3>
 
-        <div className="flex min-h-[2rem] flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-0.5 font-sans text-xs tracking-normal sm:text-sm">
+        <div className={`flex min-h-[2rem] flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-0.5 font-sans text-xs tracking-normal ${isNewArrivals ? 'md:text-sm' : 'sm:text-sm'}`}>
           {hasSale && (
             <span className="text-neutral-400 line-through font-normal">
               {formattedOriginalPrice}

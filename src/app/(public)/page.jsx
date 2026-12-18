@@ -6,6 +6,8 @@ import { buildCategoryTree } from '@/features/categories/utils/category.utils';
 import { STOREFRONT_BANNERS_KEY, getActiveBannersApi } from '@/features/landing/hooks/useBanners';
 import LandingPageSkeleton from '@/features/landing/components/LandingPageSkeleton';
 import LandingPage from '@/features/landing/pages/LandingPage';
+import { getPublicHomepageSectionsApi } from '@/features/admin/apis/homepageSectionsApi';
+import { PUBLIC_HOMEPAGE_SECTIONS_KEY } from '@/features/admin/hooks/useHomepageSections';
 import { requireApiArray } from '@/shared/services/responseContract';
 
 // Keep banner and category data request-rendered; the product list loads through
@@ -37,7 +39,12 @@ async function HomePageContent() {
     },
   });
 
-  await Promise.all([bannersPrefetch, categoriesPrefetch]);
+  const homepageSectionsPrefetch = queryClient.prefetchQuery({
+    queryKey: PUBLIC_HOMEPAGE_SECTIONS_KEY,
+    queryFn: getPublicHomepageSectionsApi,
+  });
+
+  await Promise.all([bannersPrefetch, categoriesPrefetch, homepageSectionsPrefetch]);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
